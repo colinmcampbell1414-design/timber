@@ -97,3 +97,48 @@ Next (when resumed):
 - tests/test_booklets.py (3 tests) + test_big_maps_use_the_forest_starting_values.
 - Result: pytest 160 passed; audit AUDIT PASSED. Counts before -> after: DONE 46 -> 47 (new A4), BLOCKED 7 -> 7,
   PARTIAL/MISSING/BROKEN 0 -> 0. BLOCKED = P3-P9 (apps moved to ../terrain-hazard-app on purpose, owner decision).
+
+## Block 2: the real forest (done)
+Script: `python scripts/run_real_data.py` (each survey in its own process). Reports: results/<survey>/run_report.json
+(source: real) and results/<survey>/trees.csv. Pit repair on (10 m), app's default cell size.
+
+| | forest (2026-10-18) | forest-large (2026-10-20) | forest-large at 25 cm (stress) |
+|---|---|---|---|
+| cell / grid | 25 cm, 2176 x 2222 | 50 cm, 1824 x 1786 | 25 cm, ~3650 x 3570 |
+| mapped area (valid cells) | 23.8 ha | 67.3 ha | 67.3 ha |
+| prepare survey | 8.5 s | 11.8 s | |
+| tree pipeline | 10.1 s | 8.2 s | |
+| total / peak memory | 19 s / 1.5 GB | 20 s / 2.8 GB | 65 s / 3.7 GB |
+| trees (> 5 m) / per ha | 1921 / 81 | 5595 / 83 | 6147 / 91 |
+| height min / median / max | 5.2 / 11.3 / 41.1 m | 5.1 / 10.7 / 41.7 m | |
+| hazard median / 90th / max | 17.6 / 36.2 / 74.1 | 17.7 / 39.6 / 70.9 | |
+| classes low / moderate / high | 1709 / 192 / 20 | 4793 / 745 / 57 | |
+| NaN in any factor/score/direction | 0 | 0 | 0 |
+| downed logs found | 29 | 104 | |
+| CHM < -0.5 m (ground above surface) | 2.5% of cells | 0.75% | |
+| near-flat DTM: under crowns / open | 1.6% / 2.0% | 1.2% / 1.7% | |
+| DTM roughness: under crowns / open | 0.22 / 0.17 m | 0.25 / 0.22 m | |
+
+Slowest steps: survey preparation (reading the 0.1 m GeoTIFFs and resampling), then feature detection and the
+hazard factors. Nothing crashed, nothing needed tiling. 10 cm cells on forest-large (~81 M cells) were not tried:
+memory grows with cells, so that would need far more than 8 GB. **Fix:** the sidebar now warns when a cell size
+gives more than 30 million cells and suggests the finest safe size (timber_ui/survey_panel.py).
+
+What the DTM numbers mean, in plain words:
+- 2.5% of the forest map has "ground" more than 0.5 m ABOVE the surface. That is impossible, so those cells show
+  where WebODM's ground model is wrong (mostly under dense crowns and at the map edges). forest-large is better (0.75%).
+- We looked for the tell-tale sign of interpolated ground (flat, featureless DTM under crowns). We did NOT find
+  it: the DTM under crowns is not flatter than open ground, it is a bit ROUGHER (0.22 vs 0.17 m). Rough ground under
+  trees can mean the "ground" partly follows low vegetation or crown bottoms. That would make the CHM too small
+  (trees too short). Only the clinometer heights from the field check can settle it; the leaf-off flight should help.
+
+Sanity flags (warnings, data not changed):
+- No tree over 50 m (tallest 41-42 m: believable for Maryland tulip poplars). No NaNs.
+- 81-91 trees/ha over 5 m is inside the sanity band 50-1000 (band NEEDS SOURCE) but LOW for a closed forest:
+  likely several touching crowns are merged into one "tree". The detection check plots will measure this.
+- Classes: 89% low in forest (score mode, limits 35/60). Under the 90% flag, but close.
+- **Fall direction: 38-40% of trees get "east" (90 deg) as the most likely direction** while downhill directions
+  are spread out. Cause: the downhill bump is scaled by the slope factor, which is 0 below 15 deg, so on gentle
+  ground the only non-uniform term left is the wind (from 270 -> fall toward 90). This is how the model was
+  designed, not a bug, but a judge will notice; written into judge_questions.md.
+- Audit now has A5 (real-data smoke test) and passes: DONE 48, BLOCKED 7.

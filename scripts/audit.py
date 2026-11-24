@@ -89,6 +89,9 @@ REQUIREMENTS = [
      "scripts/audit.py: results_provenance",
      [f"{E}::test_results_files_say_real_or_synthetic", f"{E}::test_synthetic_results_are_refused_in_the_real_results_folder",
       f"{E}::test_every_results_writer_says_real_or_synthetic"], "provenance", ""),
+    ("A5", "Real-data smoke test: the tree pipeline runs on every real forest survey (no crash, no missing values, "
+     "under 8 GB); sanity flags reported", "scripts/run_real_data.py; scripts/audit.py: real_data_smoke", [],
+     "real_data", "Skipped cleanly when data/ has no forest survey"),
 ]
 
 REQUIRED_FILES = ["AGENTS.md", "CLAUDE.md", "README.md", "requirements.txt", "config/design_criteria.yaml", "config/storms.yaml",
@@ -167,6 +170,7 @@ def extra_checks() -> dict:
 
     out["forest_speed"], notes["forest_speed"] = forest_speed()
     out["provenance"], notes["provenance"] = results_provenance()
+    out["real_data"], notes["real_data"] = real_data_smoke()
     out["self"], notes["self"] = True, ""
     return out, notes
 
@@ -200,6 +204,34 @@ def results_provenance(results_dir: Path = None):
     if problems:
         return False, "; ".join(problems[:10]) + (f" (+{len(problems) - 10} more)" if len(problems) > 10 else "")
     return True, f"{checked} results files checked, all real"
+
+
+def real_data_smoke():
+    """Run the tree pipeline on every real forest survey in data/ (each in its own process, writing nothing).
+    Fails on a crash, missing values or more memory than a normal laptop has; the sanity flags (very tall
+    trees, odd density, one class, one direction) are listed as warnings for a person to look at."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import run_real_data
+
+    surveys = run_real_data.forest_surveys()
+    if not surveys:
+        return True, "no real forest survey in data/: skipped"
+    ok, notes = True, []
+    for folder in surveys:
+        done = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_real_data.py"), folder.name, "--check"],
+                              cwd=ROOT, capture_output=True, text=True)
+        try:
+            r = json.loads(done.stdout[done.stdout.index("{"):])
+        except ValueError:
+            ok = False
+            notes.append(f"{folder.name}: CRASHED ({done.stderr.strip().splitlines()[-1] if done.stderr.strip() else '?'})")
+            continue
+        nan = sum(r["nan_counts"].values())
+        bad = nan > 0 or r["trees"] == 0 or r["peak_memory_gb"] > run_real_data.MEMORY_LIMIT_GB
+        ok &= not bad
+        notes.append(f"{folder.name}: {r['trees']} trees, {r['total_seconds']:.0f} s, {r['peak_memory_gb']:.1f} GB, "
+                     f"{nan} missing values" + (f"; warnings: {' | '.join(r['warnings'])}" if r["warnings"] else ""))
+    return ok, "; ".join(notes)
 
 
 def forest_speed():
@@ -268,7 +300,7 @@ def main() -> int:
         good = sum(r[2] == "DONE" for r in mine)
         others = ", ".join(f"{r[0]} {r[2]}" for r in mine if r[2] != "DONE")
         print(f"{name:<28}{f'{good} / {len(mine)}':<18}{others}")
-    for key in ("end_to_end", "figures", "forest_speed", "provenance"):
+    for key in ("end_to_end", "figures", "forest_speed", "provenance", "real_data"):
         print(f"  {key}: {'ok' if checks[key] else 'FAILED'}  {check_notes[key]}")
 
     counts = Counter(r[2] for r in rows)

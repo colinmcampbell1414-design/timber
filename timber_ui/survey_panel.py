@@ -32,6 +32,26 @@ def default_cell_cm(path) -> float:
     return 5.0
 
 
+MAX_SAFE_CELLS = 30e6  # above this, warn (3.7 GB peak was measured for 13 million cells)
+
+
+def estimated_cells(path, cell_m: float) -> float:
+    """How many analysis cells a survey will have: map area / cell area."""
+    try:
+        with rasterio.open(path) as src:
+            return (src.bounds.right - src.bounds.left) * (src.bounds.top - src.bounds.bottom) / cell_m ** 2
+    except Exception:
+        return 0.0
+
+
+def coarsest_safe_cm(path) -> float:
+    """The smallest whole-cm cell size that stays under MAX_SAFE_CELLS."""
+    cm = 1.0
+    while estimated_cells(path, cm / 100) > MAX_SAFE_CELLS and cm < 100:
+        cm += 1
+    return cm
+
+
 @st.cache_resource(show_spinner=False, max_entries=3)
 def load_survey(folder: str, cell_size: float, pit_depth: float | None, detrend: bool, _version: str):
     """Prepare a survey once per settings and keep it in memory while TIMBER runs.
@@ -71,6 +91,12 @@ def sidebar() -> survey_mod.Survey | None:
             "Analysis cell size (cm)", min_value=1.0, max_value=100.0, value=default_cell_cm(files["dtm"]), step=1.0,
             key=f"cell_cm_{name}",  # each survey remembers its own setting
             help="Bigger cells are faster and smooth out noise. Big maps start coarser so they load quickly.")
+        cells = estimated_cells(files["dtm"], cell_cm / 100)
+        if cells > MAX_SAFE_CELLS:
+            # Measured 2026-11-24: forest-large at 25 cm = 13 million cells, 65 s, 3.7 GB peak memory.
+            # Memory grows with the number of cells, so ~30 million cells is about the most an 8 GB laptop can do.
+            st.warning(f"About {cells / 1e6:.0f} million cells: this may need more memory than an 8 GB laptop has "
+                       f"and take minutes. Try {coarsest_safe_cm(files['dtm']):g} cm or coarser.")
         repair = st.checkbox(
             "Repair ground-model pits", value=True,
             help="Under thick canopy WebODM's ground model sometimes drops into deep pits far below the real "

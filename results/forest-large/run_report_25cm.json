@@ -1,0 +1,147 @@
+{
+  "source": "real",
+  "survey": "forest-large",
+  "survey_date_from_file": null,
+  "season": "autumn color",
+  "cell_size_m": 0.25,
+  "grid": [
+    3647,
+    3572
+  ],
+  "map_width_m": 893.0,
+  "area_ha": 67.2713625,
+  "computer": "Lenovo 83KS, Core Ultra 7 255U, 31 GB RAM",
+  "steps": {
+    "prepare survey (read, resample, pit repair, water flow)": {
+      "seconds": 32.56,
+      "peak_memory_gb_so_far": 3.01
+    },
+    "open_ground_mask": {
+      "seconds": 1.89,
+      "peak_memory_gb_so_far": 3.2
+    },
+    "detect_features": {
+      "seconds": 8.74,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "detect_trees": {
+      "seconds": 3.21,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "measure_trees": {
+      "seconds": 1.96,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "hazard_factors": {
+      "seconds": 7.59,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "fall_probabilities": {
+      "seconds": 0.02,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "exposure_maps": {
+      "seconds": 1.58,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "landing_chances": {
+      "seconds": 3.77,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "detect_logs": {
+      "seconds": 0.78,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "tree pipeline total (incl. slope, wetness, photo layers)": {
+      "seconds": 32.71,
+      "peak_memory_gb_so_far": 3.66
+    },
+    "weight sensitivity (500 sets)": {
+      "seconds": 0.19,
+      "peak_memory_gb_so_far": 3.66
+    }
+  },
+  "total_seconds": 65.3,
+  "peak_memory_gb": 3.66,
+  "trees": 6147,
+  "trees_per_ha": 91.37617808766696,
+  "height_m": {
+    "min": 5.141043553212615,
+    "median": 10.834427438255876,
+    "max": 41.8091804300679,
+    "over_10m": 3415
+  },
+  "hazard": {
+    "0": 0.0,
+    "10": 2.511187452742614,
+    "25": 8.825120401446178,
+    "50": 17.64705882352941,
+    "75": 27.152195378089893,
+    "90": 39.30365836881442,
+    "99": 59.67485641018795,
+    "100": 71.06005075756151
+  },
+  "classes": {
+    "low": 5275,
+    "moderate": 813,
+    "high": 59
+  },
+  "class_mode": "score",
+  "weights": {
+    "height": 0.2,
+    "slope": 0.15,
+    "wetness": 0.1,
+    "exposure": 0.15,
+    "slenderness": 0.1,
+    "health": 0.05,
+    "lean": 0.05,
+    "stream bank": 0.05
+  },
+  "nan_counts": {
+    "f_height": 0,
+    "f_slope": 0,
+    "f_wetness": 0,
+    "f_exposure": 0,
+    "f_slenderness": 0,
+    "f_health": 0,
+    "f_lean": 0,
+    "f_stream bank": 0,
+    "hazard": 0,
+    "fall_dir": 0,
+    "priority": 0
+  },
+  "fall_direction": {
+    "resultant_length": 0.5128324891116052,
+    "downhill_resultant_length": 0.01494642896411347,
+    "share_in_most_common_bin": 0.38181226614608754,
+    "most_common_dir_deg": 90.0
+  },
+  "logs_found": 98,
+  "features": {
+    "clearing": 2005444,
+    "trail": 94985,
+    "road": 0,
+    "building": 44387,
+    "stream": 69811
+  },
+  "dtm_quality": {
+    "chm_below_minus_0.5m_frac": 0.007718700860342376,
+    "near_flat_frac_under_crowns": 0.015021969380223483,
+    "near_flat_frac_open_ground": 0.01703636699138531,
+    "ground_roughness_m_under_crowns": 0.2374722612405722,
+    "ground_roughness_m_open_ground": 0.21724847953608561,
+    "near_flat_threshold_per_m": 0.005
+  },
+  "warnings": [
+    "38% of trees get the same most likely fall direction (90 deg) while downhill directions vary (resultant 0.01): on gentle ground the wind term decides the arrow."
+  ],
+  "flags_used": {
+    "one_direction_limit": 0.3,
+    "tallest_plausible_m": 50.0,
+    "trees_per_ha_range": [
+      50,
+      1000
+    ],
+    "one_class_limit": 0.9
+  }
+}
