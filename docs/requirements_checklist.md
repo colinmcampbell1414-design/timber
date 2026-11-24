@@ -1,6 +1,6 @@
 # TIMBER requirements checklist
 
-Written by `python scripts/audit.py` on 2026-11-13 22:00. pytest: 134 passed, 0 failed.
+Written by `python scripts/audit.py` on 2026-11-23 23:12. pytest: 141 passed, 0 failed.
 
 Status: DONE = every test named as evidence passes; BROKEN = a test or check fails; MISSING = a named test doesn't exist; BLOCKED = can't be met, with the reason. The status before the audit is in `requirements_checklist_before.md`.
 
@@ -25,7 +25,7 @@ Status: DONE = every test named as evidence passes; BROKEN = a test or check fai
 | P7 | Winter ice hazard app | BLOCKED |  | Removed from TIMBER on purpose (owner's decision, Nov 2026); the app lives in ../terrain-hazard-app. |
 | P8 | Trip hazards app | BLOCKED |  | Removed from TIMBER on purpose (owner's decision, Nov 2026); the app lives in ../terrain-hazard-app. |
 | P9 | Volume measurement app | BLOCKED |  | Removed from TIMBER on purpose (owner's decision, Nov 2026); the app lives in ../terrain-hazard-app. |
-| T1 | Tree detection (CHM, variable window, watershed, big-map defaults, fast) | DONE | treefall.py: detect_trees; tests/test_treefall.py::test_two_cone_trees_heights_and_height_factor; tests/test_treefall.py::test_performance_2000_by_2000_with_1000_trees |  |
+| T1 | Tree detection (CHM, variable window, watershed, big-map defaults, fast) | DONE | treefall.py: detect_trees; tests/test_treefall.py::test_two_cone_trees_heights_and_height_factor; tests/test_treefall.py::test_performance_2000_by_2000_with_1000_trees; tests/test_treefall.py::test_big_maps_use_the_forest_starting_values |  |
 | T2 | Eight hazard factors 0-1 and the snag flag | DONE | treefall.py: hazard_factors; tests/test_treefall.py::test_slope_factor_and_fall_direction_downhill; tests/test_treefall.py::test_lopsided_crown_leans_east; tests/test_treefall.py::test_ordinary_interior_tree_scores_low_and_small_holes_are_not_openings; tests/test_treefall.py::test_large_clearing_makes_its_neighbors_edge_trees; tests/test_validation.py::test_snag_flag_table |  |
 | T3 | Weighted score 0-100, classes, reasons | DONE | treefall.py: hazard_score, assign_classes, reasons; tests/test_treefall.py::test_percent_classes_give_exact_counts; tests/test_validation.py::test_scores_for_weights_match_the_hazard_score |  |
 | T4 | Fall direction: 36-bin von Mises mixture, wind toggle, compass word | DONE | treefall.py: fall_probabilities; tests/test_treefall.py::test_slope_factor_and_fall_direction_downhill; tests/test_storm.py::test_actual_wind_copy_changes_only_the_direction |  |
@@ -36,8 +36,8 @@ Status: DONE = every test named as evidence passes; BROKEN = a test or check fai
 | T9 | Season setting with health-weight and snag-rule changes | DONE | trees.py: default_weights; treefall.py: hazard_factors; survey.py: read_info; tests/test_validation.py::test_season_changes_the_health_settings |  |
 | T10 | Leaf-on/leaf-off fusion, outside DTM, vertical alignment, comparison | DONE | fusion.py; timber_ui/survey_panel.py: load_fused; ground.py: dtm_tab; tests/test_validation.py::test_other_dtm_is_aligned_on_stable_ground; tests/test_validation.py::test_us_survey_feet_are_converted_to_meters; tests/test_validation.py::test_heights_at_positions | Only the DTM can come from another survey; the DSM and photo always come from the chosen survey |
 | V1 | Baselines as table columns | DONE | validation.py: add_baselines; tests/test_storm.py::test_baselines |  |
-| V2 | Weight sensitivity (one-at-a-time and 500 Dirichlet sets), fast | DONE | validation.py: sensitivity_one_at_a_time, sensitivity_random; tests/test_validation.py::test_sensitivity_when_only_height_matters; tests/test_validation.py::test_sensitivity_changes_with_real_factors_and_is_seeded; tests/test_validation.py::test_sensitivity_is_fast | data/forest: 1921 trees; survey load 0.2 s, tree pipeline 10.2 s (limit 120), sensitivity 0.06 s (limit 30) |
-| V3 | Blind field export (sheet, key, booklet) | DONE | validation.py: blind_field_sample; validation_panel.py: _tree_booklet; tests/test_validation.py::test_blind_sheet_hides_everything_about_the_prediction | The booklet (photo cards) is drawn by the screen code and has no automatic test |
+| V2 | Weight sensitivity (one-at-a-time and 500 Dirichlet sets), fast | DONE | validation.py: sensitivity_one_at_a_time, sensitivity_random; tests/test_validation.py::test_sensitivity_when_only_height_matters; tests/test_validation.py::test_sensitivity_changes_with_real_factors_and_is_seeded; tests/test_validation.py::test_sensitivity_is_fast | data/forest: 1921 trees; survey load 0.2 s, tree pipeline 10.7 s (limit 120), sensitivity 0.06 s (limit 30) |
+| V3 | Blind field export (sheet, key, booklet) | DONE | validation.py: blind_field_sample; timber_ui/booklets.py: tree_booklet_html; tests/test_validation.py::test_blind_sheet_hides_everything_about_the_prediction; tests/test_booklets.py | Booklet is print-ready (2 cards per page) and matched to the sheet by code |
 | V4 | Field import (defects, Fisher, AUC, heights, snag table, results files) | DONE | validation.py: field_import; tests/test_validation.py::test_field_import_all_high_and_no_low_defects; tests/test_validation.py::test_field_import_equal_defects_and_not_found_trees; tests/test_validation.py::test_snag_flag_table; tests/test_storm.py::test_auc_matches_a_hand_worked_example |  |
 | V5 | Detection check plots | DONE | validation.py: plot_sheet, detection_rates; tests/test_validation.py::test_detection_rate_per_plot_and_overall |  |
 | V6 | Downed log validation (trail exclusion, factor test, axial test, manual logs) | DONE | validation.py: log_factor_test, rayleigh_axial, logs_away_from, match_logs; tests/test_validation.py::test_axial_statistics; tests/test_validation.py::test_log_factor_test_finds_logs_on_steep_ground; tests/test_validation.py::test_logs_near_trails_are_excluded_and_manual_logs_matched |  |
@@ -59,5 +59,6 @@ Status: DONE = every test named as evidence passes; BROKEN = a test or check fai
 | A1 | scripts/audit.py | DONE | scripts/audit.py |  |
 | A2 | tests/test_end_to_end.py | DONE | terrain/selfcheck.py; tests/test_end_to_end.py::test_whole_pipeline_produces_every_output | 13 steps |
 | A3 | This checklist with final statuses and evidence | DONE | docs/requirements_checklist.md | Rewritten by every audit run |
+| A4 | Nothing synthetic or unlabeled in results/ (every results JSON says source: real) | DONE | validation.py: check_data_source, save_result; storm.py: freeze_predictions, save_storm_results, pool_results; scripts/audit.py: results_provenance; tests/test_end_to_end.py::test_results_files_say_real_or_synthetic; tests/test_end_to_end.py::test_synthetic_results_are_refused_in_the_real_results_folder; tests/test_end_to_end.py::test_every_results_writer_says_real_or_synthetic | 3 results files checked, all real |
 
-Counts: DONE 46, PARTIAL 0, MISSING 0, BROKEN 0, BLOCKED 7
+Counts: DONE 47, PARTIAL 0, MISSING 0, BROKEN 0, BLOCKED 7

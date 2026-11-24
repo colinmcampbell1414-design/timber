@@ -13,16 +13,11 @@ from scipy import ndimage
 from terrain import io, treefall, validation
 from terrain.apps.base import ShapeSpec
 from terrain.apps.trees import canopy_height
-from timber_ui import charts, maps
+from timber_ui import booklets, charts, maps
 from timber_ui.paths import CONFIG_DIR, RESULTS_DIR, WORK_DIR
-from timber_ui.storm_panel import _card_image
 from timber_ui.widgets import shape_editor
 
 FIELD_DIR = RESULTS_DIR / "field_check"
-CARD_STYLE = ("<style>body{font-family:sans-serif}.card{display:inline-block;width:320px;margin:8px;padding:8px;"
-              "border:1px solid #999;page-break-inside:avoid}.card img{width:100%}h2{margin:2px 0}"
-              "p{margin:4px 0;font-size:13px}</style>")
-
 
 # ---------------------------------------------------------------------------
 # Sensitivity (shown under the Trees & hazard part)
@@ -59,16 +54,9 @@ def sensitivity_box(survey, layers, p, result):
 # Blind field check + detection check plots (replaces the old Field check part)
 # ---------------------------------------------------------------------------
 def _tree_booklet(key, sheet, survey, crowns) -> str:
-    cards = []
-    for (_, k), (_, s) in zip(key.iterrows(), sheet.iterrows()):
-        img = _card_image(survey, k["x"], k["y"], crowns, int(k["tree"]))
-        bearing = (f"{s['trail_distance_m']:.0f} m at {s['trail_bearing_deg']:.0f}° from the nearest trail point"
-                   if pd.notna(s["trail_distance_m"]) else "no trail found nearby")
-        cards.append(f'<div class="card"><h2>Code {int(k["code"])}</h2><img src="data:image/jpeg;base64,{img}">'
-                     f"<p>{s['latitude']:.6f}, {s['longitude']:.6f}</p><p>{bearing}</p></div>")
-    return (f"<html><head><meta charset='utf-8'>{CARD_STYLE}</head><body><h1>Blind field check</h1><p>The tree is "
-            "outlined in yellow (40 m x 40 m photo, north up, 10 m scale bar). No hazard information is shown on "
-            "purpose.</p>" + "".join(cards) + "</body></html>")
+    """Print-ready blind booklet (two trees per page), drawn by timber_ui/booklets.py."""
+    bg = maps.background_rgb(survey.key, True, survey)
+    return booklets.tree_booklet_html(key, sheet, bg, survey.dtm.transform, crowns)
 
 
 def field_check(survey, layers, p, result):
@@ -155,14 +143,8 @@ def _show_field_results(res):
 
 
 def _plot_booklet(plots, survey) -> str:
-    cards = []
-    for _, pl in plots.iterrows():
-        img = _card_image(survey, pl["x"], pl["y"], None, None, size_m=max(40.0, 3 * pl["radius_m"]), circle_m=pl["radius_m"])
-        cards.append(f'<div class="card"><h2>Plot {pl["plot_id"]}</h2><img src="data:image/jpeg;base64,{img}">'
-                     f"<p>{pl['latitude']:.6f}, {pl['longitude']:.6f} · radius {pl['radius_m']:g} m</p>"
-                     "<p>trees over 10 m inside the circle: ______</p></div>")
-    return (f"<html><head><meta charset='utf-8'>{CARD_STYLE}</head><body><h1>Detection check plots</h1><p>Count every "
-            "tree taller than 10 m whose trunk is inside the circle.</p>" + "".join(cards) + "</body></html>")
+    """Print-ready check plot cards, drawn by timber_ui/booklets.py."""
+    return booklets.plot_booklet_html(plots, maps.background_rgb(survey.key, True, survey), survey.dtm.transform)
 
 
 def _check_plots(survey, trees):

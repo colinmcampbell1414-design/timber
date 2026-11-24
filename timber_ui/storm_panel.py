@@ -6,12 +6,9 @@ happened. All the math is in terrain/storm.py and terrain/validation.py; this
 file only draws the screens and saves the charts.
 """
 
-import base64
 import json
-from io import BytesIO
 from types import SimpleNamespace
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -19,7 +16,7 @@ import streamlit as st
 from terrain import io, storm
 from terrain import survey as survey_mod
 from terrain.apps.base import Overlay
-from timber_ui import maps
+from timber_ui import booklets, maps
 from timber_ui.charts import auc_figure, png as _png, rose_figure
 from timber_ui.paths import CACHE_DIR, CONFIG_DIR, DATA_ROOT, RESULTS_DIR, survey_folders
 from timber_ui.style import DISCLAIMER
@@ -303,50 +300,15 @@ def _change_layers(a, before):
 # Field confirmation booklet
 # ---------------------------------------------------------------------------
 def _card_image(before, x, y, crowns, tree_id, size_m=40.0, circle_m=None) -> str:
-    """A 40 m x 40 m crop of the photo around a tree (crown outlined) or a check plot
-    (circle drawn), with a north arrow and a 10 m scale bar, for the HTML booklets."""
-    t = before.dtm.transform
-    cell = t.a
-    r, c = int((y - t.f) / t.e), int((x - t.c) / t.a)
-    half = int(size_m / 2 / cell)
-    shape = before.dtm.shape
-    r0, r1, c0, c1 = max(r - half, 0), min(r + half, shape[0]), max(c - half, 0), min(c + half, shape[1])
-    bg = maps.background_rgb(before.key, True, before)[r0:r1, c0:c1]
-    fig, ax = plt.subplots(figsize=(4, 4))
-    extent = (0, (c1 - c0) * cell, 0, (r1 - r0) * cell)
-    ax.imshow(bg, extent=extent, interpolation="bilinear")
-    if crowns is not None:
-        ax.contour(np.flipud(crowns[r0:r1, c0:c1] == tree_id), levels=[0.5], colors="#ffd400", linewidths=1.5, extent=extent)
-    if circle_m:
-        ang = np.linspace(0, 2 * np.pi, 90)
-        ax.plot((c - c0) * cell + circle_m * np.cos(ang), (r1 - r) * cell + circle_m * np.sin(ang), color="#ffd400", lw=1.8)
-    w, h = extent[1], extent[3]
-    ax.plot([0.05 * w, 0.05 * w + 10], [0.05 * h, 0.05 * h], color="white", linewidth=3)
-    ax.text(0.05 * w + 5, 0.08 * h, "10 m", color="white", ha="center", fontsize=8, weight="bold")
-    ax.annotate("N", xy=(0.92 * w, 0.95 * h), xytext=(0.92 * w, 0.80 * h), color="white", ha="center", fontsize=10,
-                weight="bold", arrowprops=dict(arrowstyle="-|>", color="white", lw=2))
-    ax.axis("off")
-    fig.subplots_adjust(0, 0, 1, 1)
-    out = BytesIO()
-    fig.savefig(out, format="jpg", dpi=110)
-    plt.close(fig)
-    return base64.b64encode(out.getvalue()).decode()
+    """A 40 m x 40 m photo crop around a tree or plot (drawn by timber_ui/booklets.py)."""
+    bg = maps.background_rgb(before.key, True, before)
+    return booklets.card_image(bg, before.dtm.transform, x, y, crowns, tree_id, size_m, circle_m)
 
 
 def booklet_html(key: pd.DataFrame, sheet: pd.DataFrame, before, crowns, storm_name: str) -> str:
     """One card per code: photo crop and position. Nothing about what the app found."""
-    cards = []
-    for (_, k), (_, s) in zip(key.iterrows(), sheet.iterrows()):
-        img = _card_image(before, k["x"], k["y"], crowns, int(k["tree"]))
-        where = f"{s['latitude']:.6f}, {s['longitude']:.6f}" if "latitude" in s else ""
-        cards.append(f'<div class="card"><h2>Code {int(k["code"])}</h2><img src="data:image/jpeg;base64,{img}">'
-                     f"<p>{where}</p><p>status: ______ &nbsp; damage: ______ &nbsp; fall azimuth: ____°</p></div>")
-    return ("<html><head><meta charset='utf-8'><style>body{font-family:sans-serif}"
-            ".card{display:inline-block;width:320px;margin:8px;padding:8px;border:1px solid #999;page-break-inside:avoid}"
-            ".card img{width:100%}h2{margin:2px 0}p{margin:4px 0;font-size:13px}</style></head><body>"
-            f"<h1>Storm field check: {storm_name}</h1><p>Photos are from BEFORE the storm. The tree is outlined in "
-            "yellow. storm_damage: none / branches / top broken / fallen / uprooted. Fall azimuth: phone compass, "
-            "standing at the roots and pointing at the top.</p>" + "".join(cards) + "</body></html>")
+    bg = maps.background_rgb(before.key, True, before)
+    return booklets.storm_booklet_html(key, sheet, bg, before.dtm.transform, crowns, storm_name)
 
 
 # ---------------------------------------------------------------------------

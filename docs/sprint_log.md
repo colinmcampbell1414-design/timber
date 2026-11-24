@@ -87,3 +87,13 @@ Next (when resumed):
 - Fix found: V3 booklet zips key with sheet row by row; check the key order matches the sheet order
   (it does today: both come from the same shuffled table), then move booklets to timber_ui/booklets.py with tests.
 - T1 big-map defaults test; then Blocks 2-6.
+
+## Block 1 (resumed, done)
+- Re-verified the DONE rows: the audit maps each to named tests, which all pass. Two rows had weaker evidence than
+  their status, now fixed: V3 (booklet had no test) and T1 (big-map defaults had no test).
+- New timber_ui/booklets.py (no Streamlit): print-ready booklets, 2 cards per letter page, each card with a blank
+  status / height / 7 defect y/n form. Cards are matched to the key BY CODE (before, the booklet zipped key and
+  sheet rows; safe today only because both came from the same shuffled table).
+- tests/test_booklets.py (3 tests) + test_big_maps_use_the_forest_starting_values.
+- Result: pytest 160 passed; audit AUDIT PASSED. Counts before -> after: DONE 46 -> 47 (new A4), BLOCKED 7 -> 7,
+  PARTIAL/MISSING/BROKEN 0 -> 0. BLOCKED = P3-P9 (apps moved to ../terrain-hazard-app on purpose, owner decision).

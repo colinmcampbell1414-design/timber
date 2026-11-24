@@ -258,3 +258,14 @@ def test_performance_2000_by_2000_with_1000_trees():
     found = int(result.metrics["Trees found"])
     assert 800 <= found <= 1100  # some cones overlap and merge
     assert elapsed < 60, f"took {elapsed:.0f} s"
+
+
+def test_big_maps_use_the_forest_starting_values():
+    """Maps wider than 100 m start with min height 5 m and 0.5 m smoothing; small maps keep 2 m and 0.2 m."""
+    from conftest import FakeStreamlit
+    from terrain.apps import trees as trees_app
+
+    big = trees_app.params(FakeStreamlit(), {"width_m": 555.0})
+    small = trees_app.params(FakeStreamlit(), {"width_m": 60.0})
+    assert (big["min_height"], big["smooth"], big["crown_edge"]) == (5.0, 0.5, 2.0)
+    assert (small["min_height"], small["smooth"]) == (2.0, 0.2)
