@@ -246,9 +246,9 @@ def design_criteria(survey, layers, p, result):
     with st.expander("Survey speed: my time for this survey"):
         saved = (validation.read_result(WORK_DIR, "results/timing.json") or {}).get("hours", {})
         c1, c2, c3 = st.columns(3)
-        flight = c1.number_input("Flying (hours)", 0.0, 100.0, float(saved.get("flight", 0.0)), 0.25)
-        processing = c2.number_input("WebODM processing I had to attend (hours)", 0.0, 100.0, float(saved.get("processing", 0.0)), 0.25)
-        field = c3.number_input("Field inspection of the flagged trees (hours)", 0.0, 100.0, float(saved.get("field", 0.0)), 0.25)
+        flight = c1.number_input("Flying (hours)", 0.0, 100.0, float(saved.get("flight") or 0.0), 0.25)
+        processing = c2.number_input("WebODM processing I had to attend (hours)", 0.0, 100.0, float(saved.get("processing") or 0.0), 0.25)
+        field = c3.number_input("Field inspection of the flagged trees (hours)", 0.0, 100.0, float(saved.get("field") or 0.0), 0.25)
         area = float(np.isfinite(survey.dtm.data).sum() * layers.cell_area / 10000)
         compute = float(st.session_state.get("tree_seconds", 0.0)) + float(survey.info.get("load_seconds", 0.0))
         speed = validation.hectares_per_hour(area, flight + processing + field, compute)

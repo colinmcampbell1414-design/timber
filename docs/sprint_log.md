@@ -142,3 +142,15 @@ Sanity flags (warnings, data not changed):
   ground the only non-uniform term left is the wind (from 270 -> fall toward 90). This is how the model was
   designed, not a bug, but a judge will notice; written into judge_questions.md.
 - Audit now has A5 (real-data smoke test) and passes: DONE 48, BLOCKED 7.
+
+## Block 3 (in progress; paused by Colin's time limit)
+- Done: the downed-log test math was moved into `terrain/validation.downed_log_validation` (the app and scripts use
+  the same function; trail logs are left out by default; returns None with fewer than 3 logs). New test. pytest 161 passed. Commit ddf3f94.
+- Done (3c): results/timing.json (source real) holds the compute side for forest-large (67.3 ha, 18 s, 50 cm). The
+  person-time fields (flight, processing, field) are EMPTY on purpose, so hectares_per_hour = NO DATA YET until
+  Colin enters his hours on the Design criteria page. The timing form now opens without crashing on empty hours.
+- Decision D3.1: the timing fields stay in HOURS with the app's existing keys (flight / processing / field) instead
+  of new "minutes" fields, because the Design criteria page already reads and writes them.
+- Next: 3a weight sensitivity on forest-large (25 cm) -> results/sensitivity.json; 3b log test on forest-large
+  (104 logs, trail logs left out, with the circularity caveat: logs are only visible under open canopy) ->
+  results/log_validation.json; then describe the Design criteria tab state.

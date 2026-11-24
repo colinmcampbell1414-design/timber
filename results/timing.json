@@ -1,0 +1,18 @@
+{
+  "source": "real",
+  "criteria": {
+    "hectares_per_hour": null
+  },
+  "sentences": [
+    "Computer time for forest-large (67.3 ha mapped, 50 cm cells): 18 s on Lenovo 83KS, Core Ultra 7 255U, 31 GB RAM. Person time not entered yet."
+  ],
+  "hours": {
+    "flight": null,
+    "processing": null,
+    "field": null
+  },
+  "area_ha": 67.316,
+  "compute_seconds": 18.4,
+  "survey": "forest-large",
+  "note": "Colin: fill in your own time for this survey in TIMBER (Tree hazard -> Design criteria -> 'Survey speed: my time for this survey'): flying incl. setup at the site, WebODM processing you had to attend, and field inspection of the flagged trees, in hours. Until then hectares_per_hour stays NO DATA YET. Compute side measured by scripts/run_real_data.py on 2026-11-24."
+}
