@@ -52,7 +52,7 @@ def sensitivity_box(survey, layers, p, result):
         validation.save_result(WORK_DIR, "results/sensitivity.json",
                                {"weight_stability_top20": rand["weight_stability_top20"]}, [rand["summary"]],
                                {"overlap": rand["overlap"], "one_at_a_time": one, "concentration": concentration,
-                                "survey": survey.name})
+                                "survey": survey.name}, data_source="real")
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ def _show_field_results(res):
             maps.show_fig(charts.height_scatter(res["height_pairs"]))
     validation.save_result(WORK_DIR, "results/field_check_results.json", res["criteria"], res["sentences"],
                            {"checked": res["checked"], "auc": res["auc"], "heights": res["heights"],
-                            "height_pairs": res["height_pairs"], "defects": {k: v for k, v in d.items() if k != "table_2x2"}})
+                            "height_pairs": res["height_pairs"], "defects": {k: v for k, v in d.items() if k != "table_2x2"}}, data_source="real")
     res["trees"].to_csv(RESULTS_DIR / "field_check_results.csv", index=False)
     st.caption(f"Saved: `{RESULTS_DIR / 'field_check_results.json'}` and `.csv`.")
 
@@ -206,7 +206,7 @@ def _check_plots(survey, trees):
         st.caption("This compares counts, so a tree the app missed and an extra tree it invented cancel out. "
                    "Look at the app and field counts side by side as well.")
         validation.save_result(WORK_DIR, "results/detection_plots.json", res["criteria"], res["sentences"],
-                               {"plots": res["table"]})
+                               {"plots": res["table"]}, data_source="real")
 
 
 # ---------------------------------------------------------------------------
@@ -274,7 +274,7 @@ def log_validation(survey, layers, p, result):
                                        test["sentences"] + [sentence],
                                        {"table": test["table"], "axial": axial, "axes_deg": logs["axis_deg"].tolist(),
                                         "values": {k: [np.round(a, 3).tolist(), np.round(b, 3).tolist()]
-                                                   for k, (a, b) in test["values"].items()}})
+                                                   for k, (a, b) in test["values"].items()}}, data_source="real")
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +300,7 @@ def design_criteria(survey, layers, p, result):
                                    [f"Survey speed: {area:.1f} ha in {flight + processing + field:.2f} person-hours plus "
                                     f"{compute:.0f} s of computing = {speed:.1f} ha per hour."] if speed else [],
                                    {"hours": {"flight": flight, "processing": processing, "field": field},
-                                    "area_ha": area, "compute_seconds": compute, "survey": survey.name})
+                                    "area_ha": area, "compute_seconds": compute, "survey": survey.name}, data_source="real")
             st.rerun()
 
     table = validation.evaluate_criteria(criteria, WORK_DIR)

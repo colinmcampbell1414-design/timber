@@ -314,7 +314,8 @@ def accuracy_page(survey):
         dtm_stats = full_stats["DTM"]
         validation.save_result(WORK_DIR, "results/accuracy.json", {}, [
             f"Best-case open-ground vertical error: RMSE {dtm_stats['rmse'] * 100:.1f} cm over {dtm_stats['n']} hand-measured "
-            f"check points ({survey.name} survey, after removing the mean offset)."], {"dtm": dtm_stats})
+            f"check points ({survey.name} survey, after removing the mean offset)."], {"dtm": dtm_stats},
+            data_source="real")
     st.dataframe(format_stats(accuracy.stats_table(full_stats)), hide_index=True, width="stretch")
     with st.expander("What do these statistics mean?"):
         st.markdown(

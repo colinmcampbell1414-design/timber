@@ -710,13 +710,44 @@ def _jsonable(obj):
     return obj
 
 
-def save_result(work_dir, source: str, criteria: dict, sentences: list = (), details: dict = None) -> Path:
+# Where the numbers in a results file came from. Every results JSON stores one of these
+# as "source", so a judge (and scripts/audit.py) can tell a real measurement from a test.
+DATA_SOURCES = ("real", "synthetic")
+# The project's own results folder (next to terrain/). Made-up numbers may never be written here.
+PROJECT_RESULTS = Path(__file__).resolve().parent.parent / "results"
+
+
+def check_data_source(data_source: str, path) -> None:
+    """Refuse a results file that doesn't say where its numbers came from, and refuse
+    synthetic (made-up) numbers anywhere inside the project's real results/ folder.
+
+    Synthetic forests, fake field sheets and fake storms are only for tests and the
+    self-check, which write to temporary folders.
+    """
+    if data_source not in DATA_SOURCES:
+        raise ValueError(f"data_source must be one of {DATA_SOURCES}, not {data_source!r}")
+    if data_source == "synthetic":
+        target = Path(path).resolve()
+        if target == PROJECT_RESULTS or PROJECT_RESULTS in target.parents:
+            raise ValueError(f"Refusing to write synthetic results into the real results folder: {target}")
+
+
+def save_result(work_dir, source: str, criteria: dict, sentences: list = (), details: dict = None, *,
+                data_source: str) -> Path:
     """Write one results file: the measured criteria, plain sentences for the
-    summary, and any details. `source` is the path listed in CRITERIA."""
+    summary, and any details. `source` is the path listed in CRITERIA.
+
+    data_source: "real" (measured on a real survey or real field data) or
+    "synthetic" (tests and the self-check). It must always be given; it is saved
+    in the file as "source" so made-up numbers can never pass as real ones.
+    """
     path = Path(work_dir) / source
+    check_data_source(data_source, path)
+    if details and "source" in details:
+        raise ValueError("'source' is reserved for real / synthetic; rename that detail")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(_jsonable({"criteria": criteria, "sentences": list(sentences), **(details or {})}), indent=2),
-                    encoding="utf-8")
+    content = {"source": data_source, "criteria": criteria, "sentences": list(sentences), **(details or {})}
+    path.write_text(json.dumps(_jsonable(content), indent=2), encoding="utf-8")
     return path
 
 
@@ -761,9 +792,11 @@ def evaluate_criteria(criteria: dict, work_dir) -> pd.DataFrame:
         else:
             status = "pass" if measured >= target else "fail"
         shown = "-" if measured is None else (str(bool(measured)).lower() if compare == "true" else f"{measured:.3g}")
+        # Real or synthetic numbers? (older files without the label show "unlabeled")
+        origin = "-" if measured is None else (read_result(work_dir, source) or {}).get("source", "unlabeled")
         rows.append({"criterion": name, "what it means": c.get("description", ""),
                      "target": f"{compare} {target}" if compare != "true" else str(target).lower(),
-                     "measured": shown, "status": status, "from file": source})
+                     "measured": shown, "status": status, "from file": source, "data": origin})
     return pd.DataFrame(rows)
 
 
@@ -789,6 +822,9 @@ def write_summary(work_dir, config_dir=None) -> str:
         result = json.loads(path.read_text(encoding="utf-8"))
         lines += ["", f"### {'Calm pair' if result['storm'].get('is_calm_control') else 'Storm'}: {result['storm']['name']}", ""]
         lines += [f"- {s}" for s in result.get("sentences", [])]
+    made_up = [r["criterion"] for _, r in table.iterrows() if r["data"] not in ("-", "real")]
+    if made_up:
+        lines += ["", f"**Warning: these values are not from real data ({', '.join(made_up)}).**"]
     background = read_result(work_dir, "results/accuracy.json")
     lines += ["", "## Background", "",
               ("- " + background["sentences"][0]) if background and background.get("sentences") else

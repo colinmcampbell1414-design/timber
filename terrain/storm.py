@@ -241,7 +241,7 @@ def _combined(hashes: dict) -> str:
 
 
 def freeze_predictions(out_dir, trees: pd.DataFrame, probs: np.ndarray, settings: dict, crs=None, grids: dict = None,
-                       label: str = PREVAILING, note: str = "", now: datetime = None) -> dict:
+                       label: str = PREVAILING, note: str = "", now: datetime = None, *, data_source: str) -> dict:
     """Save the predictions so later analysis can only READ them.
 
     Writes, in results/storms/<storm>/:
@@ -253,9 +253,11 @@ def freeze_predictions(out_dir, trees: pd.DataFrame, probs: np.ndarray, settings
       frozen_grids.npz        the crown outlines, exposure map and feature masks
       freeze_log.jsonl        one line per freeze: the time and the SHA-256
                               fingerprints of the files above
+    data_source: "real" (a real survey) or "synthetic" (tests); saved in settings.json.
     Returns the log entry.
     """
     out_dir = Path(out_dir)
+    validation.check_data_source(data_source, out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     csv_name, settings_name = FROZEN_FILES[label]
     now = now or datetime.now(timezone.utc)
@@ -268,8 +270,8 @@ def freeze_predictions(out_dir, trees: pd.DataFrame, probs: np.ndarray, settings
         table[col] = np.round(probs[:, i], 6)
     table.to_csv(out_dir / csv_name, index=False)
 
-    info = {"label": label, "frozen_at_utc": now.isoformat(timespec="seconds"), "code_version": code_version(),
-            "trees": int(len(table)), "note": note, "settings": _plain(settings)}
+    info = {"source": data_source, "label": label, "frozen_at_utc": now.isoformat(timespec="seconds"),
+            "code_version": code_version(), "trees": int(len(table)), "note": note, "settings": _plain(settings)}
     (out_dir / settings_name).write_text(json.dumps(info, indent=2), encoding="utf-8")
 
     files = [csv_name, settings_name]
@@ -359,7 +361,8 @@ def freeze_actual_wind(out_dir, wind_from_deg: float, cell: float, now: datetime
             trees[f"can reach {name}"], trees[f"chance lands on {name}"] = can, chance
     settings = {**s, "wind_from": float(wind_from_deg), "wind_on": True}
     return freeze_predictions(out_dir, trees, probs, settings, label=ACTUAL, now=now,
-                              note=f"fall directions recomputed with the storm's wind from {wind_from_deg:.0f} deg")
+                              note=f"fall directions recomputed with the storm's wind from {wind_from_deg:.0f} deg",
+                              data_source=info.get("source", "real"))  # same origin as the forecast it copies
 
 
 # ---------------------------------------------------------------------------
@@ -1078,9 +1081,13 @@ def _records(df: pd.DataFrame) -> list:
 
 
 def save_storm_results(out_dir, storm: dict, comparison: dict, table: pd.DataFrame, prediction: dict, direction: dict,
-                       landing: dict, frozen_status: dict) -> dict:
-    """Write storm_results.json, storm_trees.csv and new_logs.csv for one storm."""
+                       landing: dict, frozen_status: dict, *, data_source: str) -> dict:
+    """Write storm_results.json, storm_trees.csv and new_logs.csv for one storm.
+
+    data_source: "real" (real before/after flights) or "synthetic" (tests), saved as "source".
+    """
     out_dir = Path(out_dir)
+    validation.check_data_source(data_source, out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     counts = change_counts(comparison["changes"])
     keep = [c for c in ["tree", "x", "y", "latitude", "longitude", "height", "crown_diam", "hazard", "hazard_rank", "class",
@@ -1099,7 +1106,7 @@ def save_storm_results(out_dir, storm: dict, comparison: dict, table: pd.DataFra
                          "rates": _records(o["rates"]), "ratio": _plain(o["ratio"]), "top_n": _records(o["top_n"]),
                          "odds": _plain(o["odds"])}
     results = {
-        "storm": _plain(storm), "analyzed_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "source": data_source, "storm": _plain(storm), "analyzed_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "frozen": _plain(frozen_status), "alignment": _plain(comparison["alignment"]), "info": _plain(comparison["info"]),
         "thresholds": _plain(comparison["thresholds"]), "counts": counts, "new_logs": int(len(comparison["new_logs"])),
         "unexplained_gaps": int(len(comparison["gaps"])), "warnings": comparison["warnings"],
@@ -1152,12 +1159,13 @@ def pool_results(storms_dir, storms: list, n_boot: int = 2000, seed: int = 42) -
     give the false change rate. The "criteria" block feeds the Design criteria table.
     """
     storms_dir = Path(storms_dir)
-    tables, calm, errors, used = [], {"changed": 0, "compared": 0}, [], []
+    tables, calm, errors, used, origins = [], {"changed": 0, "compared": 0}, [], [], []
     for s in storms:
         folder = storms_dir / storm_slug(s["name"])
         if not (folder / "storm_results.json").exists():
             continue
         results = json.loads((folder / "storm_results.json").read_text(encoding="utf-8"))
+        origins.append(results.get("source", "unlabeled"))
         if s.get("is_calm_control"):
             calm["changed"] += results["counts"]["any_damage"]
             calm["compared"] += results["counts"]["compared"]
@@ -1175,7 +1183,11 @@ def pool_results(storms_dir, storms: list, n_boot: int = 2000, seed: int = 42) -
 
     criteria = {"storm_auc_severe": None, "storm_beats_baseline": None, "fall_direction_mae_deg": None,
                 "calm_false_change_rate": calm["changed"] / calm["compared"] if calm["compared"] else None}
-    pooled = {"storms": used, "calm": calm, "criteria": criteria, "prediction": None, "direction_errors": len(errors)}
+    # The pooled file is "real" only if every storm in it is real; one made-up storm makes it synthetic.
+    data_source = "real" if all(o == "real" for o in origins) else "synthetic"
+    validation.check_data_source(data_source, storms_dir)
+    pooled = {"source": data_source, "storms": used, "calm": calm, "criteria": criteria, "prediction": None,
+              "direction_errors": len(errors)}
     if tables:
         t = pd.concat(tables, ignore_index=True)
         t = t[t["judged"]].reset_index(drop=True)

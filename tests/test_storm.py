@@ -207,7 +207,7 @@ def frozen_storm(tmp_path):
     res, p, dtm = analyze(forest_chm())
     table = validation.add_baselines(res["trees"])
     grids = {"crowns": res["crowns"], "exposure": res["exposure"], "grid_factor": np.array(res["grid_factor"])}
-    storm.freeze_predictions(tmp_path, table, res["probs"], p, crs=dtm.crs, grids=grids)
+    storm.freeze_predictions(tmp_path, table, res["probs"], p, crs=dtm.crs, grids=grids, data_source="synthetic")
     return res, p, dtm
 
 
@@ -373,7 +373,8 @@ def test_storm_results_files_and_design_criteria(tmp_path):
                                                      storm.ACTUAL: (actual, probs_actual)}, s["wind_from_deg"])
         landing = storm.landing_metrics(joined, out["new_logs"], grids, out["chm_before"], dtm.transform, CELL,
                                         info["settings"])
-        storm.save_storm_results(folder, s, out, joined, prediction, direction, landing, storm.verify_frozen(folder))
+        storm.save_storm_results(folder, s, out, joined, prediction, direction, landing, storm.verify_frozen(folder),
+                                 data_source="synthetic")
         if s is gale:
             # Wind from 300 pushes trees toward 120, which is where the tree fell.
             row = direction["table"].set_index("model").loc[storm.ACTUAL]

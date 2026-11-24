@@ -71,3 +71,19 @@ No results/storms, no timing.json, no field check results.
 - D0.2 Memory limit for "a normal laptop" = 8 GB peak.
 - D0.3 Survey dates taken from the GeoTIFF tags (forest 2026-10-18, forest-large 2026-10-20) until Colin fills
   in survey.json; survey.json files were NOT edited.
+
+---------------------------------------------------------------------------
+## Block 1 (PAUSED by Colin at ~1/7 of the sprint to save usage)
+Done:
+- Fresh venv (Python 3.12) installs requirements.txt cleanly; pytest passes in it (153).
+- Baseline audit: AUDIT PASSED (46 DONE, 7 BLOCKED = P3-P9, apps moved to ../terrain-hazard-app).
+- New rule 3 guard: save_result / freeze_predictions / save_storm_results need data_source="real"|"synthetic";
+  saved as "source"; synthetic is refused inside the project's results/. pool_results is real only if every storm is.
+  Design criteria table gets a "data" column; summary.md warns about non-real values.
+- New audit row A4 + results_provenance() check; audit_prompt.md added to REQUIRED_FILES.
+- 3 old real results files labeled "source": "real".
+- 3 new tests; pytest 156 passed.
+Next (when resumed):
+- Fix found: V3 booklet zips key with sheet row by row; check the key order matches the sheet order
+  (it does today: both come from the same shuffled table), then move booklets to timber_ui/booklets.py with tests.
+- T1 big-map defaults test; then Blocks 2-6.

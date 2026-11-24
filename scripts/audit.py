@@ -12,6 +12,8 @@ MISSING when a named test doesn't exist.
 """
 
 import importlib
+import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -81,11 +83,22 @@ REQUIREMENTS = [
     ("A1", "scripts/audit.py", "scripts/audit.py", [], "self", ""),
     ("A2", "tests/test_end_to_end.py", "terrain/selfcheck.py", [f"{E}::test_whole_pipeline_produces_every_output"], "end_to_end", ""),
     ("A3", "This checklist with final statuses and evidence", "docs/requirements_checklist.md", [], "self", "Rewritten by every audit run"),
+    # Added in the 2026-11-24 sprint (sprint ground rule 3: no fake results outside tests).
+    ("A4", "Nothing synthetic or unlabeled in results/ (every results JSON says source: real)",
+     "validation.py: check_data_source, save_result; storm.py: freeze_predictions, save_storm_results, pool_results; "
+     "scripts/audit.py: results_provenance",
+     [f"{E}::test_results_files_say_real_or_synthetic", f"{E}::test_synthetic_results_are_refused_in_the_real_results_folder",
+      f"{E}::test_every_results_writer_says_real_or_synthetic"], "provenance", ""),
 ]
 
 REQUIRED_FILES = ["AGENTS.md", "CLAUDE.md", "README.md", "requirements.txt", "config/design_criteria.yaml", "config/storms.yaml",
                   "docs/prompts/phase5_prompt.md", "docs/prompts/tree_hazard_prompt.md",
-                  "docs/prompts/phase6_validation_prompt.md", "docs/prompts/phase7_storm_validation_prompt.md"]
+                  "docs/prompts/phase6_validation_prompt.md", "docs/prompts/phase7_storm_validation_prompt.md",
+                  "docs/prompts/audit_prompt.md"]
+# Words that only appear in made-up (test) results. Checked as whole words in the
+# text files of results/ (not in the HTML booklets, whose pictures are long random-looking text).
+SYNTHETIC_WORDS = re.compile(r"(selfcheck|self-check|synthetic|made-up|made up|fake)", re.IGNORECASE)
+TEXT_SUFFIXES = {".json", ".jsonl", ".csv", ".md", ".txt", ".yaml"}
 MODULES = ["terrain.io", "terrain.slope", "terrain.hydrology", "terrain.vegetation", "terrain.accuracy", "terrain.treefall",
            "terrain.survey", "terrain.validation", "terrain.storm", "terrain.fusion", "terrain.selfcheck", "terrain.apps",
            "terrain.apps.base", "terrain.apps.trees", "terrain.apps.mudslide"]
@@ -153,8 +166,40 @@ def extra_checks() -> dict:
         out["figures"], notes["figures"] = False, "end-to-end run crashed"
 
     out["forest_speed"], notes["forest_speed"] = forest_speed()
+    out["provenance"], notes["provenance"] = results_provenance()
     out["self"], notes["self"] = True, ""
     return out, notes
+
+
+def results_provenance(results_dir: Path = None):
+    """Every results JSON in results/ must say "source": "real", and no results text file
+    may contain words that only made-up test results use (selfcheck, synthetic, fake...)."""
+    results_dir = results_dir or ROOT / "results"
+    if not results_dir.exists():
+        return True, "results/ is empty"
+    problems, checked = [], 0
+    for path in sorted(results_dir.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        checked += 1
+        rel = path.relative_to(ROOT).as_posix() if ROOT in path.parents else str(path)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if path.suffix.lower() == ".json":
+            try:
+                data = json.loads(text)
+            except ValueError:
+                problems.append(f"{rel}: not valid JSON")
+                continue
+            source = data.get("source") if isinstance(data, dict) else None
+            if source != "real":
+                problems.append(f"{rel}: source = {source!r} (must be 'real')")
+            text = text.replace('"source": "real"', "")
+        word = SYNTHETIC_WORDS.search(text)
+        if word:
+            problems.append(f"{rel}: contains '{word.group(0)}'")
+    if problems:
+        return False, "; ".join(problems[:10]) + (f" (+{len(problems) - 10} more)" if len(problems) > 10 else "")
+    return True, f"{checked} results files checked, all real"
 
 
 def forest_speed():
@@ -223,7 +268,7 @@ def main() -> int:
         good = sum(r[2] == "DONE" for r in mine)
         others = ", ".join(f"{r[0]} {r[2]}" for r in mine if r[2] != "DONE")
         print(f"{name:<28}{f'{good} / {len(mine)}':<18}{others}")
-    for key in ("end_to_end", "figures", "forest_speed"):
+    for key in ("end_to_end", "figures", "forest_speed", "provenance"):
         print(f"  {key}: {'ok' if checks[key] else 'FAILED'}  {check_notes[key]}")
 
     counts = Counter(r[2] for r in rows)

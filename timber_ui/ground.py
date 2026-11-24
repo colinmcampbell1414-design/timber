@@ -103,7 +103,7 @@ def dtm_tab(survey):
             sentences += [f"Field heights with {r['DTM source']}: RMSE {r['rmse_m']:.2f} m (n = {r['n']})." for _, r in heights.iterrows()]
     else:
         st.caption("After a blind field check with heights, this page also shows the height RMSE for every ground model.")
-    validation.save_result(WORK_DIR, "results/dtm_comparison.json", {}, sentences, details)
+    validation.save_result(WORK_DIR, "results/dtm_comparison.json", {}, sentences, details, data_source="real")
 
     pick = st.multiselect("Hillshades side by side", list(sources), default=list(sources)[:2], max_selections=3)
     cols = st.columns(max(len(pick), 1))

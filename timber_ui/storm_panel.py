@@ -151,7 +151,7 @@ def _freeze_section(s, folder, survey, p, result):
             settings = {**p, "survey": {"name": survey.name, "key": survey.key, "shape": list(survey.dtm.shape),
                                         **survey.settings}}
             entry = storm.freeze_predictions(folder, raw["trees"], raw["probs"], settings, crs=survey.dtm.crs,
-                                             grids=grids, note=f"storm: {s['name']}")
+                                             grids=grids, note=f"storm: {s['name']}", data_source="real")
             st.success(f"Frozen {len(raw['trees'])} trees. Fingerprint: `{entry['combined']}`")
             st.rerun()
 
@@ -218,7 +218,7 @@ def _analyze(slug: str, frozen_fingerprint: str, pair_key: str, options: str, _s
     landing = storm.landing_metrics(table, out["new_logs"], grids, out["chm_before"], _before.dtm.transform, cell, settings)
     status = storm.verify_frozen(folder)
     status["frozen_before_storm"] = _frozen_before_storm(status, _s)
-    results = storm.save_storm_results(folder, _s, out, table, prediction, direction, landing, status)
+    results = storm.save_storm_results(folder, _s, out, table, prediction, direction, landing, status, data_source="real")
     pooled = storm.pool_results(STORMS_DIR, storm.load_storms(CONFIG_DIR))
     return {"out": out, "table": table, "prediction": prediction, "direction": direction, "landing": landing,
             "results": results, "pooled": pooled, "grids": grids, "settings": settings}

@@ -83,6 +83,7 @@ class DefaultWidgets:
         return lambda *a, **kw: None
 
 
+SYNTHETIC = "synthetic"  # everything the self-check writes is made up (and only ever goes to a temporary folder)
 CELL = 0.5
 SHAPE = (160, 200)  # 100 m x 80 m
 CRS = "EPSG:32618"
@@ -142,7 +143,7 @@ def run(work_dir, n_boot: int = 100) -> dict:
     rand = validation.sensitivity_random(F, p["weights"])
     done("weight sensitivity", validation.save_result(work, "results/sensitivity.json",
                                                       {"weight_stability_top20": rand["weight_stability_top20"]}, [rand["summary"]],
-                                                      {"overlap": rand["overlap"]}))
+                                                      {"overlap": rand["overlap"]}, data_source=SYNTHETIC))
 
     # --- blind field sheet, then a made-up field visit (defects in the high group, heights 1 m lower)
     field_dir = results / "field_check"
@@ -158,14 +159,14 @@ def run(work_dir, n_boot: int = 100) -> dict:
     filled["observed_height_m"] = filled["code"].map(key.set_index("code")["height"]) - 1.0
     field = validation.field_import(key, filled, n_boot=n_boot)
     done("field import", validation.save_result(work, "results/field_check_results.json", field["criteria"], field["sentences"],
-                                                {"auc": field["auc"], "height_pairs": field["height_pairs"]}))
+                                                {"auc": field["auc"], "height_pairs": field["height_pairs"]}, data_source=SYNTHETIC))
 
     # --- detection check plot: a 15 m circle in the middle; the "field count" is the true number of trees in it
     plots = pd.DataFrame({"plot_id": ["A"], "x": [500000.0 + 50.0], "y": [4000000.0 - 40.0], "radius_m": [15.0]})
     truth = sum(np.hypot(cx + 0.25 - 50.0, cy + 0.25 - 40.0) <= 15.0 for cx, cy in SPOTS)
     plots["field_count_over_10m"] = truth
     det = validation.detection_rates(plots, table)
-    done("detection check plots", validation.save_result(work, "results/detection_plots.json", det["criteria"], det["sentences"]))
+    done("detection check plots", validation.save_result(work, "results/detection_plots.json", det["criteria"], det["sentences"], data_source=SYNTHETIC))
 
     # --- downed logs: made-up logs on the steeper east side, tested against random points
     rng = np.random.default_rng(42)
@@ -175,11 +176,13 @@ def run(work_dir, n_boot: int = 100) -> dict:
     log_test = validation.log_factor_test(logs, {"east-ness": x_grid}, np.ones(SHAPE, dtype=bool), layers.dtm.transform, CELL)
     done("downed log test", validation.save_result(work, "results/log_validation.json", log_test["criteria"], log_test["sentences"],
                                                    {"axes_deg": logs["axis_deg"].tolist(),
-                                                    "values": {k: [a.tolist(), b.tolist()] for k, (a, b) in log_test["values"].items()}}))
+                                                    "values": {k: [a.tolist(), b.tolist()] for k, (a, b) in log_test["values"].items()}},
+                                                   data_source=SYNTHETIC))
 
     # --- timing
     speed = validation.hectares_per_hour(0.8, 0.05, 2.0)
-    done("timing", validation.save_result(work, "results/timing.json", {"hectares_per_hour": speed}, ["Self-check timing."]))
+    done("timing", validation.save_result(work, "results/timing.json", {"hectares_per_hour": speed}, ["Self-check timing."],
+                                          data_source=SYNTHETIC))
 
     # --- storm: freeze, then a made-up storm (one tree gone, one top snapped) and a calm pair
     storms_dir = results / "storms"
@@ -195,7 +198,7 @@ def run(work_dir, n_boot: int = 100) -> dict:
         folder = storms_dir / storm.storm_slug(s["name"])
         grids = {"crowns": raw["crowns"].astype("int32"), "exposure": raw["exposure"], "grid_factor": np.array(raw["grid_factor"])}
         grids.update({f"mask_{k}": v.astype("uint8") for k, v in raw["masks"].items()})
-        storm.freeze_predictions(folder, table, raw["probs"], p, crs=CRS, grids=grids)
+        storm.freeze_predictions(folder, table, raw["probs"], p, crs=CRS, grids=grids, data_source=SYNTHETIC)
         storm.freeze_actual_wind(folder, 270.0, CELL)
         frozen, probs, info = storm.load_frozen(folder)
         actual, probs_actual, _ = storm.load_frozen(folder, storm.ACTUAL)
@@ -210,7 +213,8 @@ def run(work_dir, n_boot: int = 100) -> dict:
                                             s["wind_from_deg"])
         landing = storm.landing_metrics(joined, out["new_logs"], frozen_grids, out["chm_before"], layers.dtm.transform, CELL,
                                         info["settings"])
-        saved = storm.save_storm_results(folder, s, out, joined, prediction, direction, landing, storm.verify_frozen(folder))
+        saved = storm.save_storm_results(folder, s, out, joined, prediction, direction, landing, storm.verify_frozen(folder),
+                                         data_source=SYNTHETIC)
         if s is gale:
             done("frozen predictions", folder / "predictions_frozen.csv" if storm.verify_frozen(folder)["ok"] else None)
             done("fake storm pair", folder / "storm_results.json" if saved["counts"]["severe"] == 2 else None)

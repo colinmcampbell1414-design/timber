@@ -78,11 +78,11 @@ def test_each_criterion_passes_fails_and_shows_no_data(name, tmp_path):
         return validation.evaluate_criteria(criteria, tmp_path).set_index("criterion").loc[name, "status"]
 
     assert status() == "no data yet"  # no results file at all
-    validation.save_result(tmp_path, source, {name: PASSING[name]})
+    validation.save_result(tmp_path, source, {name: PASSING[name]}, data_source="synthetic")
     assert status() == "pass"
-    validation.save_result(tmp_path, source, {name: FAILING[name]})
+    validation.save_result(tmp_path, source, {name: FAILING[name]}, data_source="synthetic")
     assert status() == "fail"
-    validation.save_result(tmp_path, source, {name: None})  # the file exists but has no value yet
+    validation.save_result(tmp_path, source, {name: None}, data_source="synthetic")  # the file exists but has no value yet
     assert status() == "no data yet"
     (tmp_path / source).write_text("not json", encoding="utf-8")  # a damaged file is not a crash
     assert status() == "no data yet"
@@ -92,7 +92,7 @@ def test_edited_targets_are_kept_and_missing_criteria_are_added(tmp_path):
     (tmp_path / "design_criteria.yaml").write_text("height_rmse_m:\n  target: 2.5\n", encoding="utf-8")
     criteria = validation.load_criteria(tmp_path)
     assert criteria["height_rmse_m"]["target"] == 2.5 and len(criteria) == 12
-    validation.save_result(tmp_path, criteria["height_rmse_m"]["source"], {"height_rmse_m": 2.0})
+    validation.save_result(tmp_path, criteria["height_rmse_m"]["source"], {"height_rmse_m": 2.0}, data_source="synthetic")
     assert validation.evaluate_criteria(criteria, tmp_path).set_index("criterion").loc["height_rmse_m", "status"] == "pass"
 
 
@@ -102,7 +102,8 @@ def test_infinite_defect_ratio_passes():
 
 def test_inf_ratio_round_trip(tmp_path):
     criteria = validation.load_criteria(tmp_path / "config")
-    validation.save_result(tmp_path, criteria["defect_rate_ratio"]["source"], {"defect_rate_ratio": float("inf")})
+    validation.save_result(tmp_path, criteria["defect_rate_ratio"]["source"], {"defect_rate_ratio": float("inf")},
+                           data_source="synthetic")
     row = validation.evaluate_criteria(criteria, tmp_path).set_index("criterion").loc["defect_rate_ratio"]
     assert row["status"] == "pass" and row["measured"] == "inf"
 
@@ -110,6 +111,50 @@ def test_inf_ratio_round_trip(tmp_path):
 def test_hectares_per_hour():
     assert validation.hectares_per_hour(24.0, 2.0, 3600) == pytest.approx(8.0)  # 24 ha / (2 h + 1 h)
     assert validation.hectares_per_hour(24.0, 0.0, 60) is None  # no person time entered yet
+
+
+# ---------------------------------------------------------------------------
+# Real or made up? Every results file says, and made-up numbers never reach results/
+# ---------------------------------------------------------------------------
+def test_results_files_say_real_or_synthetic(tmp_path):
+    import json
+
+    path = validation.save_result(tmp_path, "results/x.json", {"a": 1}, data_source="synthetic")
+    assert json.loads(path.read_text(encoding="utf-8"))["source"] == "synthetic"
+    criteria = validation.load_criteria(tmp_path / "config")
+    validation.save_result(tmp_path, "results/sensitivity.json", {"weight_stability_top20": 0.9}, data_source="real")
+    row = validation.evaluate_criteria(criteria, tmp_path).set_index("criterion").loc["weight_stability_top20"]
+    assert row["data"] == "real"
+    with pytest.raises(TypeError):  # forgetting to say where the numbers came from is an error
+        validation.save_result(tmp_path, "results/y.json", {"a": 1})
+    with pytest.raises(ValueError):
+        validation.save_result(tmp_path, "results/y.json", {"a": 1}, data_source="maybe")
+
+
+def test_synthetic_results_are_refused_in_the_real_results_folder():
+    from terrain import storm
+
+    target = validation.PROJECT_RESULTS / "pytest_should_never_exist"
+    with pytest.raises(ValueError):
+        validation.save_result(target.parent.parent, "results/pytest_should_never_exist/x.json", {}, data_source="synthetic")
+    with pytest.raises(ValueError):
+        storm.freeze_predictions(target, pd.DataFrame({"tree": [1]}), None, {}, data_source="synthetic")
+    assert not target.exists()
+
+
+def test_every_results_writer_says_real_or_synthetic():
+    """Every call that writes a results file passes data_source= (checked in the code itself, so screens are covered too)."""
+    writers = {"save_result", "freeze_predictions", "save_storm_results"}
+    missing = []
+    files = [ROOT / "app.py", *(ROOT / "terrain").rglob("*.py"), *(ROOT / "timber_ui").rglob("*.py"),
+             *(ROOT / "scripts").rglob("*.py")]
+    for path in files:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call):
+                name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+                if name in writers and not any(k.arg == "data_source" for k in node.keywords):
+                    missing.append(f"{path.name}:{node.lineno} {name}")
+    assert not missing, f"results written without saying real or synthetic: {missing}"
 
 
 # ---------------------------------------------------------------------------

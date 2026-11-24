@@ -1,4 +1,6 @@
 {
+  "source": "real",
+  "labeled": "source added 2026-11-24 (sprint): saved by the app from the real surveys on 2026-11-13",
   "criteria": {
     "weight_stability_top20": 0.7062
   },
