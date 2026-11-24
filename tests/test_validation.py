@@ -344,3 +344,26 @@ def test_exposure_under_new_logs_is_compared_with_random_points():
     e = out["exposure"]
     assert e["mean exposure under new logs"] == 1.0 and e["mean exposure at random forest points"] == pytest.approx(0.5, abs=0.06)
     assert e["Mann-Whitney p (logs higher)"] < 0.001
+
+
+def test_downed_log_validation_leaves_out_trail_logs_and_tests_the_rest():
+    """The shared log check (screen + real-data script): trail logs dropped, factor and direction tests run."""
+    shape, cell = (200, 200), 0.5
+    t = from_origin(500000.0, 4000000.0, cell, cell)
+    r, c = np.indices(shape)
+    dtm = 0.3 * r * cell  # ground rising to the south: steep enough everywhere (> 5 deg)
+    slope = np.full(shape, 16.7)
+    trail = np.zeros(shape, dtype=bool)
+    trail[:, 10:14] = True  # a north-south trail near the west edge
+    rng = np.random.default_rng(0)
+    x = 500000.0 + np.r_[np.full(5, 6.0), rng.uniform(30, 95, 20)]  # 5 logs on the trail, 20 in the woods
+    y = 4000000.0 - rng.uniform(5, 95, 25)
+    logs = pd.DataFrame({"log": np.arange(25), "x": x, "y": y, "length_m": 6.0, "width_m": 0.5, "axis_deg": 0.0})
+    run = validation.downed_log_validation(logs, {"trail": trail}, np.zeros(shape, int), dtm, slope,
+                                           np.ones(shape), np.full(shape, 10.0), t, cell)
+    assert run["details"]["logs_found"] == 25 and run["details"]["logs_tested"] == 20
+    assert "log_factor_test_p" in run["criteria"] and run["axial"]["n"] == 20
+    assert run["axial"]["mean_resultant_length"] > 0.99  # all logs point straight up/down the slope
+    none = validation.downed_log_validation(logs.head(2), {}, np.zeros(shape, int), dtm, slope, np.ones(shape),
+                                            np.full(shape, 10.0), t, cell)
+    assert none is None

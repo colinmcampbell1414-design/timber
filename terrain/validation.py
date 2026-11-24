@@ -615,6 +615,52 @@ def log_factor_test(logs: pd.DataFrame, factors: dict, forest: np.ndarray, trans
                           f"{best} (corrected p = {criterion:.3g})."] if criterion is not None else []}
 
 
+def downed_log_validation(logs: pd.DataFrame, masks: dict, log_labels: np.ndarray, dtm: np.ndarray, slope_deg: np.ndarray,
+                          twi: np.ndarray, chm: np.ndarray, transform, cell: float, skip_trail_logs: bool = True,
+                          title: str = "Detected logs", seed: int = 42) -> dict | None:
+    """The whole downed-log check (V6), used by the Downed logs screen AND scripts/real_criteria.py.
+
+    1. Optionally leave out logs on or within 5 m of trails/roads (trail crews cut and move those).
+    2. Factor test: slope, wetness, edge exposure and canopy height around the logs vs 1000 random
+       forest points that are not on logs, trails, roads, buildings or clearings (log_factor_test).
+       Edge exposure = 1 right at an opening (clearing, trail, road), falling to 0 at 10 m inside.
+    3. Direction test on logs on ground steeper than 5 deg: log axis vs downhill, axial Rayleigh test.
+    Returns None when fewer than 3 logs are left (too few to test).
+    """
+    from terrain import slope as slope_mod
+    from terrain import treefall
+
+    shape = dtm.shape
+    none = np.zeros(shape, dtype=bool)
+    paths = masks.get("trail", none) | masks.get("road", none)
+    used = logs_away_from(logs, paths, transform) if skip_trail_logs else logs
+    if len(used) < 3:
+        return None
+    openings = paths | masks.get("clearing", none)
+    edge = np.clip(1 - ndimage.distance_transform_edt(~openings, sampling=cell) / 10.0, 0, 1) if openings.any()         else np.zeros(shape)
+    factors = {"slope (°)": slope_deg, "wetness (TWI)": twi, "edge exposure (0-1)": edge, "canopy height (m)": chm}
+    forbidden = paths | masks.get("building", none) | (log_labels > 0)
+    forest = np.isfinite(chm) & ~forbidden & ~masks.get("clearing", none)
+    test = log_factor_test(used, factors, forest, transform, cell, seed=seed)
+    # Direction: only logs on ground steeper than 5 degrees have a meaningful "downhill".
+    r = np.clip(((used["y"] - transform.f) / transform.e).astype(int), 0, shape[0] - 1)
+    c = np.clip(((used["x"] - transform.c) / transform.a).astype(int), 0, shape[1] - 1)
+    smooth = treefall._smooth(dtm, 2.0, cell)
+    steep = slope_mod.slope_degrees(smooth, cell, cell)[r, c] > 5
+    aspect = slope_mod.aspect_degrees(smooth, cell, cell)[r, c]
+    axial = rayleigh_axial(used["axis_deg"].to_numpy()[steep], aspect[steep])
+    how = "along the slope (up/downhill)" if axial["mean_offset_deg"] < 45 else "across the slope"
+    verdict = (f"logs line up {how} more than chance" if axial["p"] < 0.05 else
+               "no clear link between log direction and the slope")
+    sentence = (f"{title}: {axial['n']} logs on ground steeper than 5°; {verdict} (mean resultant length "
+                f"{axial['mean_resultant_length']:.2f}, Rayleigh p = {axial['p']:.3g}).")
+    details = {"table": test["table"], "axial": axial, "axes_deg": used["axis_deg"].tolist(),
+               "logs_found": int(len(logs)), "logs_tested": int(len(used)), "trail_logs_left_out": bool(skip_trail_logs),
+               "values": {k: [np.round(a, 3).tolist(), np.round(b, 3).tolist()] for k, (a, b) in test["values"].items()}}
+    return {"logs": used, "test": test, "axial": axial, "sentence": sentence, "criteria": test["criteria"],
+            "sentences": test["sentences"] + [sentence], "details": details}
+
+
 def match_logs(manual: pd.DataFrame, detected: pd.DataFrame, distance_m: float = 3.0) -> int:
     """How many field-measured logs the detector also found (a detected log's center within 3 m)."""
     if manual.empty or detected.empty:

@@ -8,9 +8,8 @@ measured design criteria, which the Design criteria table reads.
 import numpy as np
 import pandas as pd
 import streamlit as st
-from scipy import ndimage
 
-from terrain import io, treefall, validation
+from terrain import io, validation
 from terrain.apps.base import ShapeSpec
 from terrain.apps.trees import canopy_height
 from timber_ui import booklets, charts, maps
@@ -216,47 +215,25 @@ def log_validation(survey, layers, p, result):
             st.caption(f"The detector also found {validation.match_logs(manual, detected)} of the {len(manual)} "
                        "field-measured logs (a detected log within 3 m).")
         chm = canopy_height(layers)
-        # Edge exposure: 1 right at a detected opening (clearing, trail, road), 0 from 10 m inside the forest.
-        openings = paths | masks.get("clearing", np.zeros(shape, dtype=bool))
-        edge = np.clip(1 - ndimage.distance_transform_edt(~openings, sampling=cell) / 10.0, 0, 1) if openings.any() \
-            else np.zeros(shape)
-        factors = {"slope (°)": layers.slope_deg, "wetness (TWI)": layers.twi, "edge exposure (0-1)": edge,
-                   "canopy height (m)": chm}
-        forbidden = paths | masks.get("building", np.zeros(shape, dtype=bool)) | (raw["log_labels"] > 0)
-        forest = np.isfinite(chm) & ~forbidden & ~masks.get("clearing", np.zeros(shape, dtype=bool))
         for title, logs in sets.items():
             st.markdown(f"#### {title} ({len(logs)})")
-            if len(logs) < 3:
+            # Trail logs were already left out above (if asked), so don't filter twice.
+            run = validation.downed_log_validation(logs, masks, raw["log_labels"], layers.dtm.data, layers.slope_deg,
+                                                   layers.twi, chm, transform, cell, skip_trail_logs=False, title=title)
+            if run is None:
                 st.info("Fewer than 3 logs: not enough to test.")
                 continue
-            test = validation.log_factor_test(logs, factors, forest, transform, cell)
             left, right = st.columns([3, 2])
             with left:
-                st.dataframe(test["table"], hide_index=True, width="stretch")
-                maps.show_fig(charts.log_boxplots(test["values"]))
-            # Direction: only logs on ground steeper than 5 degrees have a meaningful "downhill".
-            r = np.clip(((logs["y"] - transform.f) / transform.e).astype(int), 0, shape[0] - 1)
-            c = np.clip(((logs["x"] - transform.c) / transform.a).astype(int), 0, shape[1] - 1)
-            smooth = treefall._smooth(layers.dtm.data, 2.0, cell)
-            from terrain import slope as slope_mod
-
-            steep = slope_mod.slope_degrees(smooth, cell, cell)[r, c] > 5
-            aspect = slope_mod.aspect_degrees(smooth, cell, cell)[r, c]
-            axial = validation.rayleigh_axial(logs["axis_deg"].to_numpy()[steep], aspect[steep])
+                st.dataframe(run["test"]["table"], hide_index=True, width="stretch")
+                maps.show_fig(charts.log_boxplots(run["test"]["values"]))
             with right:
                 maps.show_fig(charts.rose_figure(logs["axis_deg"], title="Log directions", axial=True))
-            how = "along the slope (up/downhill)" if axial["mean_offset_deg"] < 45 else "across the slope"
-            verdict = (f"logs line up {how} more than chance" if axial["p"] < 0.05 else
-                       "no clear link between log direction and the slope")
-            sentence = (f"{title}: {axial['n']} logs on ground steeper than 5°; {verdict} (mean resultant length "
-                        f"{axial['mean_resultant_length']:.2f}, Rayleigh p = {axial['p']:.3g}).")
-            st.write(sentence)
+            st.write(run["sentence"])
             if title == "Detected logs":
-                validation.save_result(WORK_DIR, "results/log_validation.json", test["criteria"],
-                                       test["sentences"] + [sentence],
-                                       {"table": test["table"], "axial": axial, "axes_deg": logs["axis_deg"].tolist(),
-                                        "values": {k: [np.round(a, 3).tolist(), np.round(b, 3).tolist()]
-                                                   for k, (a, b) in test["values"].items()}}, data_source="real")
+                details = {**run["details"], "logs_found": int(len(detected)), "trail_logs_left_out": bool(skip)}
+                validation.save_result(WORK_DIR, "results/log_validation.json", run["criteria"], run["sentences"],
+                                       details, data_source="real")
 
 
 # ---------------------------------------------------------------------------
