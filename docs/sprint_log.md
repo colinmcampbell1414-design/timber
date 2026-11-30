@@ -154,3 +154,21 @@ Sanity flags (warnings, data not changed):
 - Next: 3a weight sensitivity on forest-large (25 cm) -> results/sensitivity.json; 3b log test on forest-large
   (104 logs, trail logs left out, with the circularity caveat: logs are only visible under open canopy) ->
   results/log_validation.json; then describe the Design criteria tab state.
+
+## Block 3 (done) — real values, forest-large at 25 cm (6147 trees), `python scripts/real_criteria.py`
+| criterion | target | measured (real) | status |
+|---|---|---|---|
+| weight_stability_top20 | >= 0.75 | **0.54** (11 of the top 20 stay, median of 500 random weight sets, concentration 20, seed 42) | **FAIL** |
+| log_factor_test_p | <= 0.05 | **3.6e-13** (86 logs tested of 98 found; 12 on/near trails or roads left out) | pass, but see caution |
+| hectares_per_hour | >= 10 | NO DATA YET (compute 18 s for 67.3 ha; Colin's hours empty) | no data |
+
+- Decision D3.2: forest-large at 25 cm is the reference run (the biggest, finest real survey that stays under 8 GB).
+  The old forest value (0.706) was replaced; it also failed.
+- Weight stability FAILS honestly: the top-20 list depends a lot on the weights. Not tuned to pass (rule 4/5).
+- Log test, factor by factor (logs vs 1000 random points): edge exposure 0.88 vs 0.41 (p 9e-14), wetness higher
+  (p 0.001), slope LOWER at logs (27 vs 31 deg), canopy LOWER (2.7 vs 3.3 m). Only the open-canopy-related factors
+  win, which is exactly what detection bias predicts (logs are only visible where the canopy is open). The p-value is
+  real but the criterion is likely circular. Caution sentence saved in log_validation.json; goes in judge_questions.
+- Axial test: 78 logs on ground > 5 deg line up across the slope more than chance (R 0.21, Rayleigh p 0.029).
+- Design criteria tab now: weight stability FAIL (real), log test pass (real, flagged), the other 10 NO DATA YET
+  (field check, detection plots, storm check, timing hours). Audit PASSED (DONE 48, BLOCKED 7).
