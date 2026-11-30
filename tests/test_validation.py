@@ -367,3 +367,46 @@ def test_downed_log_validation_leaves_out_trail_logs_and_tests_the_rest():
     none = validation.downed_log_validation(logs.head(2), {}, np.zeros(shape, int), dtm, slope, np.ones(shape),
                                             np.full(shape, 10.0), t, cell)
     assert none is None
+
+
+def test_leaf_off_survey_folder_fixes_tree_heights_end_to_end(tmp_path):
+    """Two survey FOLDERS like the real ones (data/forest_YYYY-MM-DD): October leaf-on, whose ground model rides up
+    into the canopy, and a December leaf-off one (season in survey.json) whose ground model is 1.5 m higher overall
+    (GPS) but right under the trees. Prepared the way the app does, the leaf-off DTM is put on the leaf-on grid and
+    lined up on open ground: trees then measure their true 15 m instead of 6 m."""
+    import json
+
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from terrain import survey
+
+    cell, shape = 0.5, (160, 200)
+    transform = from_origin(500000.0, 4000000.0, cell, cell)
+    rows, cols = np.mgrid[0:shape[0], 0:shape[1]]
+    x, y = cols * cell, rows * cell
+    ground = 50 + 0.02 * x + 0.01 * y
+    canopy = np.where(np.hypot(x - 50, y - 40) < 15, 15.0, 0.0)
+
+    def write(folder, name, data):
+        folder.mkdir(exist_ok=True)
+        with rasterio.open(folder / name, "w", driver="GTiff", width=shape[1], height=shape[0], count=1,
+                           dtype="float32", crs="EPSG:32618", transform=transform, nodata=-9999) as dst:
+            dst.write(data.astype("float32"), 1)
+
+    leaf_on, leaf_off = tmp_path / "forest_2026-10-20", tmp_path / "forest_2026-12-15"
+    write(leaf_on, "forest-dtm.tif", ground + 0.6 * canopy)  # leaf-on DTM rides up into the crowns
+    write(leaf_on, "forest-dsm.tif", ground + canopy)
+    write(leaf_off, "forest-dtm.tif", ground + 1.5)  # leaf-off DTM: right shape, GPS offset
+    write(leaf_off, "forest-dsm.tif", ground + 1.5 + 0.3 * canopy)  # bare branches
+    (leaf_off / "survey.json").write_text(json.dumps({"season": "leaf-off"}), encoding="utf-8")
+
+    info = survey.read_info(leaf_off)
+    assert info["season"] == "leaf-off" and info["date"] == "2026-12-15"  # date read from the folder name
+    s = survey.prepare(leaf_on, cell, None, False, cache_dir=None)
+    other = fusion.to_grid(io.load_raster(survey.find_files(leaf_off)["dtm"]), s.dtm)
+    aligned, report = fusion.align_dtm(other.data, s.dtm.data, s.dsm.data, cell)
+    assert report["offset_before_m"] == pytest.approx(1.5, abs=0.05)
+    inside = np.hypot(x - 50, y - 40) < 10
+    assert np.nanmedian((s.dsm.data - s.dtm.data)[inside]) == pytest.approx(6.0, abs=0.2)  # leaf-on: too short
+    assert np.nanmedian((s.dsm.data - aligned)[inside]) == pytest.approx(15.0, abs=0.2)  # with leaf-off ground
