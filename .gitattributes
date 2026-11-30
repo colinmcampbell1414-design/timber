@@ -1,0 +1,2 @@
+﻿# Frozen storm predictions are fingerprinted (SHA-256): never change their line endings.
+results/storms/** -text
