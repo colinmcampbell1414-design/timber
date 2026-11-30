@@ -3,4 +3,20 @@
 #   wind_from_deg: where the wind came FROM during the strongest winds (270 = west).
 #   is_calm_control: true for two flights with NO storm between them (the null test).
 # Wind numbers come from the nearest airport weather station (see the README).
-storms: []
+storms:
+- name: standing_before_2026-10-20
+  date_start: ''
+  date_end: ''
+  before_survey: forest-large
+  after_survey: ''
+  weather_station:
+    id: ''
+    name: ''
+  peak_gust_mps: null
+  mean_wind_mps: null
+  wind_from_deg: null
+  is_calm_control: false
+  notes: 'PLACEHOLDER for the next storm. Predictions frozen from this survey on 2026-11-30T23:51:52+00:00
+    UTC. Do NOT rename this entry (the name is the folder). After the storm: fill
+    in date_start, date_end, weather station, peak gust, wind direction, and after_survey
+    (the new flight''s folder).'
