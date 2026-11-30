@@ -67,12 +67,41 @@ def card_image(background, transform, x, y, crowns=None, tree_id=None, size_m=40
     return base64.b64encode(out.getvalue()).decode()
 
 
+def sharp_view(ortho_path, crs, crowns, crowns_transform, x, y, size_m=40.0, cell=0.1):
+    """A sharper photo for one card: the orthophoto read at `cell` (10 cm) for a size_m square around (x, y),
+    instead of the coarser analysis grid. The crown outlines are copied onto the same small grid (each small
+    cell takes the crown number of the analysis cell it lies in). Returns (background, transform, crowns)."""
+    from rasterio.transform import from_origin
+
+    from terrain import io
+
+    n = int(round(size_m / cell))
+    transform = from_origin(x - size_m / 2, y + size_m / 2, cell, cell)  # top-left corner, cell size
+    target = io.Raster(data=np.zeros((n, n)), transform=transform, crs=crs)
+    background = np.nan_to_num(io.read_rgb_on_grid(ortho_path, target), nan=0.12)
+    local = None
+    if crowns is not None:
+        centers = (np.arange(n) + 0.5) * cell  # distance of each small cell's center from the top-left corner
+        rows = ((y + size_m / 2 - centers - crowns_transform.f) / crowns_transform.e).astype(int)
+        cols = ((x - size_m / 2 + centers - crowns_transform.c) / crowns_transform.a).astype(int)
+        inside_r = (rows >= 0) & (rows < crowns.shape[0])
+        inside_c = (cols >= 0) & (cols < crowns.shape[1])
+        local = np.zeros((n, n), dtype=crowns.dtype)
+        local[np.ix_(inside_r, inside_c)] = crowns[np.ix_(rows[inside_r], cols[inside_c])]
+    return background, transform, local
+
+
+def _view(view, background, transform, crowns, x, y, size_m=40.0):
+    """The picture for one card: from view(x, y, size_m) if given (sharper photo), else the whole-map arrays."""
+    return view(x, y, size_m) if view is not None else (background, transform, crowns)
+
+
 def _page(title, intro, cards):
     return (f"<html><head><meta charset='utf-8'><title>{title}</title>{PRINT_STYLE}</head><body>"
             f"<div class='intro'><h1>{title}</h1>{intro}</div>" + "".join(cards) + "</body></html>")
 
 
-def tree_booklet_html(key, sheet, background, transform, crowns) -> str:
+def tree_booklet_html(key, sheet, background, transform, crowns, view=None) -> str:
     """Blind field check booklet: one card per code, in the SHEET's (shuffled) order.
 
     Cards are matched to the key by code, never by row order, so the order of the
@@ -82,7 +111,8 @@ def tree_booklet_html(key, sheet, background, transform, crowns) -> str:
     cards = []
     for _, s in sheet.iterrows():
         k = by_code.loc[s["code"]]
-        img = card_image(background, transform, k["x"], k["y"], crowns, int(k["tree"]))
+        bg, tr, cr = _view(view, background, transform, crowns, k["x"], k["y"])
+        img = card_image(bg, tr, k["x"], k["y"], cr, int(k["tree"]))
         bearing = (f"{s['trail_distance_m']:.0f} m at {s['trail_bearing_deg']:.0f}° from the nearest trail point"
                    if np.isfinite(float(s["trail_distance_m"])) else "no trail found nearby")
         rows = "".join(f"<tr><td>{c.replace('_', ' ')}</td><td>y / n</td></tr>" for c in DEFECT_COLUMNS)
@@ -98,12 +128,13 @@ def tree_booklet_html(key, sheet, background, transform, crowns) -> str:
     return _page("Blind field check", intro, cards)
 
 
-def plot_booklet_html(plots, background, transform) -> str:
+def plot_booklet_html(plots, background, transform, view=None) -> str:
     """Detection check plot cards: the plot circle on the photo and a blank for the count."""
     cards = []
     for _, pl in plots.iterrows():
-        img = card_image(background, transform, pl["x"], pl["y"], size_m=max(40.0, 3 * pl["radius_m"]),
-                         circle_m=pl["radius_m"])
+        size = max(40.0, 3 * pl["radius_m"])
+        bg, tr, _ = _view(view, background, transform, None, pl["x"], pl["y"], size)
+        img = card_image(bg, tr, pl["x"], pl["y"], size_m=size, circle_m=pl["radius_m"])
         cards.append(f"<div class='card'><img src='data:image/jpeg;base64,{img}'><div class='info'><h2>Plot {pl['plot_id']}</h2>"
                      f"<p>{pl['latitude']:.6f}, {pl['longitude']:.6f} · radius {pl['radius_m']:g} m</p>"
                      "<p>Trees over 10 m with the trunk inside the circle: ______</p><p>notes:</p></div></div>")

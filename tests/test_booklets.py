@@ -54,3 +54,25 @@ def test_booklet_order_does_not_follow_the_key():
     sorted_key = key.sort_values("group")
     html = booklets.tree_booklet_html(sorted_key, sheet, np.full((400, 400, 3), 0.4), T, np.zeros((400, 400), int))
     assert re.findall(r"<h2>Code (\d+)</h2>", html) == [str(c) for c in sheet["code"]]
+
+
+def test_sharp_view_reads_the_photo_finer_and_keeps_the_crown_in_place(tmp_path):
+    """A 1 m photo, red left half / blue right half, and one crown on a 0.5 m grid: the 0.25 m view must show
+    red on the left, blue on the right, and the crown in the same map place."""
+    import rasterio
+
+    photo = np.zeros((3, 100, 100), dtype=np.uint8)
+    photo[0, :, :50] = 255  # red west half
+    photo[2, :, 50:] = 255  # blue east half
+    path = tmp_path / "ortho.tif"
+    with rasterio.open(path, "w", driver="GTiff", width=100, height=100, count=3, dtype="uint8", crs="EPSG:32618",
+                       transform=from_origin(500000.0, 4000000.0, 1.0, 1.0)) as dst:
+        dst.write(photo)
+    crowns = np.zeros((200, 200), dtype=np.int32)
+    crowns[80:100, 80:100] = 7  # map x 500040-500050, y 3999950-3999960
+    x, y = 500050.0, 3999950.0
+    bg, tr, local = booklets.sharp_view(path, "EPSG:32618", crowns, T, x, y, size_m=40.0, cell=0.25)
+    assert bg.shape == (160, 160, 3) and tr.a == 0.25
+    assert bg[80, 10, 0] > 0.9 and bg[80, 150, 2] > 0.9  # red west, blue east
+    rows, cols = np.nonzero(local == 7)
+    assert rows.min() == 40 and rows.max() == 79 and cols.min() == 40 and cols.max() == 79  # 10 m = 40 small cells

@@ -1,0 +1,10 @@
+{
+  "source": "real",
+  "sheet_columns_exactly_the_blind_set": true,
+  "forbidden_column_names": [],
+  "blank_columns_empty": true,
+  "tree_ids_on_sheet": false,
+  "share_of_high_trees_in_first_half_of_sheet": 0.47,
+  "codes_sorted_by_score": false,
+  "passed": true
+}
