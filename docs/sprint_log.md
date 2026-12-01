@@ -197,3 +197,23 @@ Sanity flags (warnings, data not changed):
 - 4d docs/power_analysis.md (scripts/power_analysis.py): Fisher 30+30 has only 29% power at the design target
   (0.20 vs 0.40); ~100 per group for 80%. Storm AUC 0.70: ~15-20 damaged trees for the CI to exclude 0.5 (78-92%).
 - Audit PASSED (DONE 48, BLOCKED 7); 18 results files, all real.
+
+## Side task (2026-11-30): TIMBER.exe and the new 2026-11-29 survey
+- Colin added data/forest-large_2026-11-29 (dtm.tif, dsm.tif, odm_orthophoto.tif) but TIMBER.exe (portable build in
+  dist\TIMBER, from 2026-11-13) only read dist\TIMBER\data, so it never listed the survey.
+- Fix: portable.txt may name a "project folder"; TIMBER.exe then uses the project's data, results and config
+  (timber.py project_folder; tests/test_launcher.py). build_exe.ps1 now writes that line, builds into build\out and
+  copies only TIMBER.exe + _internal, so a rebuild no longer deletes dist\TIMBER's data/results/config/cache
+  (PyInstaller's --noconfirm used to empty the whole folder). Exe rebuilt from this branch; checked in the app:
+  the Survey list shows forest-large_2026-11-29.
+- dist\TIMBER's own files were left untouched (copies of the 3 surveys, its config, and a sensitivity.json
+  = 0.785 from the old exe on data/forest).
+- Colin had entered "Thanksgiving Day Storm" (2026-11-26..27, BWI, peak gust 25 m/s, mean 11.3 m/s, wind FROM 60)
+  in the exe's storms.yaml. D5.0: merged into the project's placeholder entry "standing_before_2026-10-20" (so it
+  uses the predictions frozen from forest-large) with after_survey = forest-large_2026-11-29.
+  HONEST TIMING: the predictions were frozen 2026-11-30 23:51 UTC, AFTER the storm but BEFORE the after-storm
+  survey was in the project (folder created ~01:16 UTC Dec 1); the scoring code is unchanged since 2026-11-13
+  (git diff main..HEAD on treefall/apps/survey is empty). The app will warn "frozen after the storm's start";
+  present it as "frozen before the damage was looked at", not as a forecast made before the storm.
+- Concern for the morning report: the app's Sensitivity box re-saves results/sensitivity.json for WHICHEVER survey
+  is open, so the criterion value depends on the last survey viewed.

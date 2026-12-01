@@ -31,12 +31,34 @@ HOME = Path(sys.executable).parent if FROZEN else Path(__file__).parent
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 
 
+PROJECT_LINE = "project folder:"
+
+
+def project_folder(marker: Path):
+    r"""The project folder named in portable.txt ("project folder: C:\...\timber"), if it has a data folder.
+
+    None when there is no such line or the folder is missing (e.g. the portable copy was moved to another
+    computer): then the portable copy simply uses its own folder.
+    """
+    try:
+        lines = marker.read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        if line.strip().lower().startswith(PROJECT_LINE):
+            folder = Path(line.strip()[len(PROJECT_LINE):].strip())
+            return folder if (folder / "data").is_dir() else None
+    return None
+
+
 def user_folders():
     r"""Where surveys, saved results and the log go. Three ways TIMBER can be started:
 
     - from the project folder (python timber.py): data/ and .timber_cache/ there;
     - a PORTABLE TIMBER folder (it has a file named portable.txt, e.g. dist\TIMBER
-      copied to a USB stick): everything next to TIMBER.exe;
+      copied to a USB stick): everything next to TIMBER.exe, UNLESS portable.txt has a line
+      "project folder: <path>": then TIMBER.exe uses that project's data, results and config
+      (the same files as python timber.py), and only the log stays next to the exe;
     - INSTALLED (e.g. in Program Files, which programs can't write to): surveys in
       Documents\TIMBER\data, saved results and the log in %LOCALAPPDATA%\TIMBER.
     Returns (data folder, cache folder, log file).
@@ -44,6 +66,9 @@ def user_folders():
     if not FROZEN:
         return HOME / "data", HOME / ".timber_cache", HOME / "timber.log"
     if (HOME / "portable.txt").exists():
+        project = project_folder(HOME / "portable.txt")
+        if project is not None:
+            return project / "data", project / ".timber_cache", HOME / "timber.log"
         return HOME / "data", HOME / "cache", HOME / "timber.log"
     documents = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Documents"
     local = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "TIMBER"

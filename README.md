@@ -109,9 +109,13 @@ works them out again. Only the 8 newest surveys and 12 newest results are kept.
 The result is the **portable** folder `dist\TIMBER\` (about 450 MB, plus the
 surveys) with `TIMBER.exe` inside. Python and every library are packed in, so
 it runs on any Windows 10/11 PC without installing anything. Copy the **whole
-folder**. Surveys go in `dist\TIMBER\data\<survey name>\`. The file
-`portable.txt` tells TIMBER to keep surveys, saved results and `timber.log`
-in that folder.
+folder**. The file `portable.txt` names the project folder it was built from: on
+this computer TIMBER.exe uses the project's `data\`, `results\` and `config\`
+(the same files as `python timber.py`), so a new survey only has to go in the
+project's `data\<survey name>\`. On another computer (or with that line removed)
+it keeps surveys in `dist\TIMBER\data\<survey name>\` and its results in
+`dist\TIMBER\`. A rebuild replaces only `TIMBER.exe` and `_internal`; it never
+deletes surveys, results or settings in `dist\TIMBER`.
 
 Double-click `TIMBER.exe`: a window shows "Starting TIMBER..." for a few
 seconds, then the app. Downloads go to your Downloads folder. Closing the
