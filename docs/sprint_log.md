@@ -172,3 +172,28 @@ Sanity flags (warnings, data not changed):
 - Axial test: 78 logs on ground > 5 deg line up across the slope more than chance (R 0.21, Rayleigh p 0.029).
 - Design criteria tab now: weight stability FAIL (real), log test pass (real, flagged), the other 10 NO DATA YET
   (field check, detection plots, storm check, timing hours). Audit PASSED (DONE 48, BLOCKED 7).
+
+## Block 4 (done)
+- 4a Frozen: `python scripts/freeze_now.py` → results/storms/standing_before_2026_10_20/ (5595 trees, forest-large
+  at the app's 50 cm, pit repair 10 m), frozen 2026-11-30 23:51 UTC, fingerprint
+  9e99d47eeafaf4d589dc8d815e64fb3407a3eeb01eea22857c03fb2229055e15. Commit f034ef3.
+  config/storms.yaml has the placeholder storm "standing_before_2026-10-20" (before_survey forest-large, the rest empty).
+  - D4.1 Folder name is storm_slug(name) (dashes become underscores), so the app finds it without new code; the
+    notes tell Colin not to rename the entry.
+  - D4.2 Frozen at the app's default 50 cm (not 25 cm): the storm check prepares two surveys at once, and 2 x 3.7 GB
+    at 25 cm is close to the 8 GB limit.
+  - FIX: git's autocrlf had turned the frozen CSV's CRLF into LF inside git, so a fresh checkout would fail the
+    SHA-256 check. .gitattributes now marks results/storms/** as -text; files re-stored byte-exact (acc5ec4);
+    blob hash = file hash checked.
+- 4b Field packet: `python scripts/make_field_packet.py` → results/field_packet_2026-11-30/ (from the FROZEN trees
+  via storm.load_frozen). 30 high (hazard 58.6-70.9) + 30 low (0.5-17.6), > 10 m, within 30 m of a trail; 4 check
+  plots (12 m, spread by farthest-point sampling, whole circle on the map, chosen without scores). Leak check
+  passed (exact blind columns, no forbidden names, blanks empty, 47% high in the first half of the sheet). Key in
+  KEEP_HOME/. Cards now use a sharp 10 cm photo (booklets.sharp_view, tested) instead of the 50 cm analysis grid;
+  the photo is still soft because WebODM's orthophoto is smeared under canopy.
+- 4c Leaf-off: support already existed (season, date from folder name, fusion). New end-to-end test with two
+  survey folders on disk. docs/leaf_off_flight_checklist.md: drone model, altitude, overlap, camera angle, flight
+  time and WebODM options are UNKNOWN (not recorded anywhere; survey.json fields empty).
+- 4d docs/power_analysis.md (scripts/power_analysis.py): Fisher 30+30 has only 29% power at the design target
+  (0.20 vs 0.40); ~100 per group for 80%. Storm AUC 0.70: ~15-20 damaged trees for the CI to exclude 0.5 (78-92%).
+- Audit PASSED (DONE 48, BLOCKED 7); 18 results files, all real.
