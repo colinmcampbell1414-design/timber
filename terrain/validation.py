@@ -615,6 +615,12 @@ def log_factor_test(logs: pd.DataFrame, factors: dict, forest: np.ndarray, trans
                           f"{best} (corrected p = {criterion:.3g})."] if criterion is not None else []}
 
 
+# The drone only sees logs where the canopy is open, so factors that describe open canopy (edge exposure, low
+# canopy) are linked to logs partly because of HOW logs are found, not only because of where trees fall.
+LOG_DETECTION_CAUTION = ("Caution: logs are only visible to the drone under open canopy, so a link with edge exposure "
+                         "or low canopy may partly come from how logs are detected, not from where trees fall.")
+
+
 def downed_log_validation(logs: pd.DataFrame, masks: dict, log_labels: np.ndarray, dtm: np.ndarray, slope_deg: np.ndarray,
                           twi: np.ndarray, chm: np.ndarray, transform, cell: float, skip_trail_logs: bool = True,
                           title: str = "Detected logs", seed: int = 42) -> dict | None:

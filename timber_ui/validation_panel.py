@@ -43,10 +43,27 @@ def sensitivity_box(survey, layers, p, result):
                                    "top-20 stability (%)": rand["stability_percent"].round(0)})
             st.markdown("**How often each tree lands in the top 20** (500 random weight sets)")
             st.dataframe(stable.sort_values("top-20 stability (%)", ascending=False).head(30), hide_index=True, width="stretch")
-        validation.save_result(WORK_DIR, "results/sensitivity.json",
-                               {"weight_stability_top20": rand["weight_stability_top20"]}, [rand["summary"]],
-                               {"overlap": rand["overlap"], "one_at_a_time": one, "concentration": concentration,
-                                "survey": survey.name}, data_source="real")
+        # Saved only on a click: just looking at another survey must not replace the design-criteria value.
+        if _save_button(survey, "results/sensitivity.json", "weight stability", "save_sensitivity"):
+            validation.save_result(WORK_DIR, "results/sensitivity.json",
+                                   {"weight_stability_top20": rand["weight_stability_top20"]}, [rand["summary"]],
+                                   {"overlap": rand["overlap"], "one_at_a_time": one, "concentration": concentration,
+                                    "seed": int(seed), "survey": survey.name,
+                                    "cell_size_m": survey.settings["cell_size"]}, data_source="real")
+            st.rerun()
+
+
+def _save_button(survey, results_file: str, what: str, key: str) -> bool:
+    """Show which survey the saved design-criteria value came from, and a button to replace it with this one."""
+    saved = validation.read_result(WORK_DIR, results_file) or {}
+    if saved.get("survey"):
+        cell = saved.get("cell_size_m")
+        st.caption(f"Design criteria use the {what} saved from **{saved['survey']}**"
+                   + (f" at {cell * 100:g} cm" if cell else "") + ". Viewing a survey does not change it.")
+    else:
+        st.caption(f"No {what} saved yet for the Design criteria.")
+    return st.button(f"Save this as the {what} result ({survey.name}, {survey.settings['cell_size'] * 100:g} cm)",
+                     key=key)
 
 
 # ---------------------------------------------------------------------------
@@ -231,9 +248,15 @@ def log_validation(survey, layers, p, result):
                 maps.show_fig(charts.rose_figure(logs["axis_deg"], title="Log directions", axial=True))
             st.write(run["sentence"])
             if title == "Detected logs":
-                details = {**run["details"], "logs_found": int(len(detected)), "trail_logs_left_out": bool(skip)}
-                validation.save_result(WORK_DIR, "results/log_validation.json", run["criteria"], run["sentences"],
-                                       details, data_source="real")
+                st.caption(validation.LOG_DETECTION_CAUTION)
+                # Saved only on a click, so viewing another survey doesn't replace the design-criteria value.
+                if _save_button(survey, "results/log_validation.json", "downed-log test", "save_logs"):
+                    details = {**run["details"], "logs_found": int(len(detected)), "trail_logs_left_out": bool(skip),
+                               "survey": survey.name, "cell_size_m": survey.settings["cell_size"]}
+                    validation.save_result(WORK_DIR, "results/log_validation.json", run["criteria"],
+                                           run["sentences"] + [validation.LOG_DETECTION_CAUTION], details,
+                                           data_source="real")
+                    st.rerun()
 
 
 # ---------------------------------------------------------------------------

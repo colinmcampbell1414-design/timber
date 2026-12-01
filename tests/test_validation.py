@@ -410,3 +410,43 @@ def test_leaf_off_survey_folder_fixes_tree_heights_end_to_end(tmp_path):
     inside = np.hypot(x - 50, y - 40) < 10
     assert np.nanmedian((s.dsm.data - s.dtm.data)[inside]) == pytest.approx(6.0, abs=0.2)  # leaf-on: too short
     assert np.nanmedian((s.dsm.data - aligned)[inside]) == pytest.approx(15.0, abs=0.2)  # with leaf-off ground
+
+
+def test_sensitivity_is_saved_only_when_the_button_is_clicked(tmp_path, monkeypatch):
+    """Viewing a survey must not replace the weight-stability value in the Design criteria; clicking Save does."""
+    import contextlib
+    import types
+
+    from timber_ui import validation_panel as vp
+
+    class FakeSt:
+        def __init__(self, click):
+            self.click = click
+        def expander(self, *a, **k): return contextlib.nullcontext()
+        def columns(self, n): return [self] * (n if isinstance(n, int) else len(n))
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def slider(self, label, lo, hi, value, *a, **k): return value
+        def number_input(self, label, lo, hi, value, *a, **k): return value
+        def button(self, *a, **k): return self.click
+        def rerun(self): pass
+        def __getattr__(self, name): return lambda *a, **k: None  # markdown, caption, dataframe, ...
+
+    monkeypatch.setattr(vp, "WORK_DIR", tmp_path)
+    monkeypatch.setattr(vp.maps, "show_fig", lambda *a, **k: None)
+    rng = np.random.default_rng(1)
+    weights = {"height": 0.5, "slope": 0.3, "wetness": 0.2}
+    trees = pd.DataFrame({"tree": np.arange(1, 61), "hazard": rng.uniform(0, 100, 60),
+                          **{f"f_{n}": rng.uniform(0, 1, 60) for n in weights}})
+    survey = types.SimpleNamespace(name="forest-large", settings={"cell_size": 0.25})
+    result = types.SimpleNamespace(raw={"trees": trees})
+    target = tmp_path / "results" / "sensitivity.json"
+
+    monkeypatch.setattr(vp, "st", FakeSt(click=False))
+    vp.sensitivity_box(survey, None, {"weights": weights}, result)
+    assert not target.exists()  # just looking saves nothing
+
+    monkeypatch.setattr(vp, "st", FakeSt(click=True))
+    vp.sensitivity_box(survey, None, {"weights": weights}, result)
+    saved = validation.read_result(tmp_path, "results/sensitivity.json")
+    assert saved["survey"] == "forest-large" and saved["cell_size_m"] == 0.25 and saved["source"] == "real"

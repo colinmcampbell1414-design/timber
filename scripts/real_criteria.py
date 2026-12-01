@@ -59,10 +59,7 @@ def main(name: str = "forest-large", cell_size: float = 0.25):
     notes = list(run["sentences"])
     if tested < FEW_LOGS:
         notes.append(f"Only {tested} logs were tested: this test has LOW POWER, so a non-significant result says little.")
-    # Plain warning a judge will ask about: the drone only sees logs where the canopy is open, so factors that
-    # describe open canopy (edge exposure, low canopy) are linked to logs partly because of how logs are found.
-    notes.append("Caution: logs are only visible to the drone under open canopy, so a link with edge exposure or low "
-                 "canopy may partly come from how logs are detected, not from where trees fall.")
+    notes.append(validation.LOG_DETECTION_CAUTION)  # logs are only seen under open canopy
     validation.save_result(ROOT, "results/log_validation.json", run["criteria"], notes,
                            {**run["details"], **where}, data_source="real")
     print("logs:", run["details"]["logs_found"], "found,", tested, "tested;", run["criteria"])

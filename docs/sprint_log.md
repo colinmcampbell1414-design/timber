@@ -217,3 +217,13 @@ Sanity flags (warnings, data not changed):
   present it as "frozen before the damage was looked at", not as a forecast made before the storm.
 - Concern for the morning report: the app's Sensitivity box re-saves results/sensitivity.json for WHICHEVER survey
   is open, so the criterion value depends on the last survey viewed.
+- FIX (2026-11-30): the Sensitivity box and the Downed-log screen now save to results/*.json ONLY when "Save this as
+  the ... result" is clicked, and show which survey/cell size the saved value came from (test:
+  test_sensitivity_is_saved_only_when_the_button_is_clicked). The log screen also saves the open-canopy caution
+  (validation.LOG_DETECTION_CAUTION, shared with scripts/real_criteria.py). results/sensitivity.json was restored to
+  the forest-large 25 cm value (0.54) after the exe had overwritten it with forest's 0.785.
+- NEW DATA PROBLEM (audit A5 now FAILS, not caused by the fix): data/forest-large_2026-11-29 is 5 cm native
+  (18394 x 17450 cells, 4x forest-large's 10 cm). The smoke test at the app's default cell size peaks at 10.2 GB
+  (> 8 GB limit; the full-resolution rasters are read before resampling), finds 8571 trees and 107 "trees" over
+  50 m (tallest 351 m: DSM spikes or DTM holes). Next step: read big rasters already shrunk (rasterio out_shape /
+  overviews) and look at where the spikes are. Not fixed yet.

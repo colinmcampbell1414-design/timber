@@ -25,6 +25,12 @@ All numbers from forest-large (flown 2026-10-20, 67.3 ha, autumn color, leaf-on)
 Fair sentence: "Before any changes, the drone's leaf-on ground model was wrong on about 1-2.5% of the forest and
 the top-20 list depended a lot on the weights I picked (only 54% stable), so those are what I set out to improve."
 
+### New survey forest-large_2026-11-29 (after the Thanksgiving Day Storm), first look
+- Processed by WebODM at 5 cm (October: 10 cm). Smoke test at the app's default cell size: 8571 trees, ground model
+  above the surface on 1.5% of cells (October 0.75%), 107 "trees" taller than 50 m, tallest 351 m: these are
+  spikes in the surface model or holes in the ground model, not trees. Must be cleaned before it is compared with
+  October (storm check) or used as a leaf-off ground model. Evidence: scripts/audit.py A5 output, 2026-11-30.
+
 ## Planned improvements (to measure when done)
 - Leaf-off ground model (December flight) → expect fewer "ground above surface" cells, taller and more correct
   tree heights. Measure: dtm_quality, height RMSE per DTM source. Checklist: docs/leaf_off_flight_checklist.md.
