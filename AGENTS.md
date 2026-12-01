@@ -38,6 +38,12 @@ able to explain the code to judges.
 4. Import both sheets; results go to results/*.json and the Design criteria table.
 5. Before a storm: Storm check -> freeze predictions. After it: fly again, run.
 
+## Accuracy log (for the fair)
+Every change meant to improve accuracy (ground model, detection, heights, weights, fall direction, logs...)
+gets an entry in `docs/accuracy_log.md`: what changed, why, before -> after numbers on the REAL surveys,
+the evidence file/commit, kept or reverted, and one sentence Colin can say at the fair. Log failed attempts
+too. Commit the entry together with the change.
+
 ## Audit
 `python scripts/audit.py` re-checks the whole project (files, the 12 criteria,
 tab names, pytest, an end-to-end run on a made-up forest, timing on
