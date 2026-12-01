@@ -30,6 +30,11 @@ the top-20 list depended a lot on the weights I picked (only 54% stable), so tho
   above the surface on 1.5% of cells (October 0.75%), 107 "trees" taller than 50 m, tallest 351 m: these are
   spikes in the surface model or holes in the ground model, not trees. Must be cleaned before it is compared with
   October (storm check) or used as a leaf-off ground model. Evidence: scripts/audit.py A5 output, 2026-11-30.
+- Cause (Colin, 2026-12-01): the drone lost connection mid-flight, so some photos were bad and WebODM built spikes
+  from them. Not fixed in TIMBER on purpose: the honest fix is a re-flight (or re-processing without the bad
+  photos), not code that hides bad data. This survey is NOT used for the storm check until then.
+  Fair sentence: "One after-storm flight lost its connection mid-flight and made 351 m 'trees', so I kept it out of
+  the results instead of cleaning it up after the fact."
 
 ## Planned improvements (to measure when done)
 - Leaf-off ground model (December flight) → expect fewer "ground above surface" cells, taller and more correct

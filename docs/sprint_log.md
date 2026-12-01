@@ -227,3 +227,10 @@ Sanity flags (warnings, data not changed):
   (> 8 GB limit; the full-resolution rasters are read before resampling), finds 8571 trees and 107 "trees" over
   50 m (tallest 351 m: DSM spikes or DTM holes). Next step: read big rasters already shrunk (rasterio out_shape /
   overviews) and look at where the spikes are. Not fixed yet.
+- D5.1 (2026-12-01, Colin's decision): the spikes in forest-large_2026-11-29 are most likely from the flight itself
+  (Colin: the drone lost connection mid-flight, so some photos are bad). Treat them as a DATA problem, not a TIMBER
+  bug: do NOT add spike cleaning to the code for this survey. Memory use (10.2 GB) is fine on Colin's 31 GB laptop,
+  so the reader is left unchanged to avoid breaking anything. Audit A5 will keep failing while this survey is in
+  data/; that failure is known and accepted. Until it is re-flown or re-processed, do not use this survey for the
+  storm check or as a ground model. TIMBER.exe rebuilt 2026-12-01 with the save-button fix; dist data/config/results
+  kept, results/sensitivity.json unchanged after opening it.
