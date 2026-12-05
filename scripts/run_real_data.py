@@ -27,13 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 MEMORY_LIMIT_GB = 8.0  # a normal laptop (sprint decision D0.2)
-TALLEST_PLAUSIBLE_M = 50.0  # tallest Maryland trees are tulip poplars around 45-50 m (NEEDS SOURCE for the exact figure)
-# Plausible density of trees taller than 5 m in a closed eastern deciduous forest. NEEDS SOURCE:
-# chosen as a wide sanity band only (a value outside it means "look at the detection", not "wrong").
-TREES_PER_HA_RANGE = (50, 1000)
-ONE_CLASS_LIMIT = 0.90   # flag if one hazard class holds more than 90% of trees (chosen)
-ONE_DIRECTION_LIMIT = 0.30  # flag if more than 30% of trees share one 10-degree direction bin (chosen)
-NEAR_FLAT_CURVATURE = 0.005  # 1/m: |curvature| below this counts as "near-flat" ground (chosen)
+# The sanity limits and checks live in terrain/faults.py (shared with the Errors view in Ground check).
 
 
 def peak_memory_gb() -> float:
@@ -67,42 +61,8 @@ def forest_surveys() -> list:
     return out
 
 
-def dtm_quality(dtm, dsm, crowns, open_mask, cell) -> dict:
-    """How believable is the ground model under the trees?
-
-    - below_canopy: share of cells where the "ground" is more than 0.5 m ABOVE the
-      surface (CHM = DSM - DTM < -0.5 m). The ground can't be above the treetops,
-      so these cells show where the DTM is wrong.
-    - near-flat share: curvature = how fast the slope changes (Laplacian:
-      d2z/dx2 + d2z/dy2). Real forest floors are bumpy; where the DTM was filled in
-      by straight-line interpolation (no ground seen through the leaves) it is
-      almost perfectly flat or planar, so curvature is ~0. We compare the share of
-      near-flat cells under crowns with the share on open ground.
-    """
-    chm_raw = dsm - dtm
-    ok = np.isfinite(chm_raw)
-    below = float((chm_raw[ok] < -0.5).mean()) if ok.any() else float("nan")
-    z = np.where(np.isfinite(dtm), dtm, np.nanmedian(dtm))
-    lap = (np.roll(z, 1, 0) + np.roll(z, -1, 0) + np.roll(z, 1, 1) + np.roll(z, -1, 1) - 4 * z) / cell ** 2
-    flat = np.abs(lap) < NEAR_FLAT_CURVATURE
-    inside = (crowns > 0) & np.isfinite(dtm)
-    opened = open_mask & np.isfinite(dtm) if open_mask is not None else np.zeros_like(inside)
-    # Ground roughness: DTM minus a 5 m smoothed copy. Interpolated ground is smoother than real ground.
-    from scipy import ndimage
-    k = max(3, int(round(5.0 / cell)) | 1)
-    rough = np.abs(z - ndimage.uniform_filter(z, k))
-    return {
-        "chm_below_minus_0.5m_frac": below,
-        "near_flat_frac_under_crowns": float(flat[inside].mean()) if inside.any() else None,
-        "near_flat_frac_open_ground": float(flat[opened].mean()) if opened.any() else None,
-        "ground_roughness_m_under_crowns": float(np.median(rough[inside])) if inside.any() else None,
-        "ground_roughness_m_open_ground": float(np.median(rough[opened])) if opened.any() else None,
-        "near_flat_threshold_per_m": NEAR_FLAT_CURVATURE,
-    }
-
-
 def run_one(folder: Path, cell_size: float | None, write: bool = True) -> dict:
-    from terrain import survey, treefall, validation
+    from terrain import faults, survey, treefall, validation
     from terrain.apps import base, trees as trees_app
     from terrain.selfcheck import DefaultWidgets
     from timber_ui.survey_panel import default_cell_cm
@@ -156,33 +116,16 @@ def run_one(folder: Path, cell_size: float | None, write: bool = True) -> dict:
     nan_counts = {c: int(t[c].isna().sum()) for c in [f"f_{n}" for n in treefall.FACTORS] + ["hazard", "fall_dir", "priority"]
                   if c in t}
     open_mask = trees_app.canopy_height(layers) < p["open_height"]  # open ground: canopy lower than 0.5 m
-    quality = dtm_quality(s.dtm.data, s.dsm.data, raw["crowns"], open_mask, layers.cell[0])
+    quality = faults.dtm_quality(s.dtm.data, s.dsm.data, raw["crowns"], open_mask, layers.cell[0])
 
     # Fall direction check: do the predicted directions follow the ground, or all point one way?
-    def resultant(deg):
-        a = np.radians(np.asarray(deg, dtype=float)[np.isfinite(deg)])
-        return float(np.hypot(np.sin(a).mean(), np.cos(a).mean())) if len(a) else float("nan")
-    r_fall, r_down = resultant(t["fall_dir"]), resultant(t["downhill_dir"]) if "downhill_dir" in t else float("nan")
+    r_fall = faults.resultant(t["fall_dir"])
+    r_down = faults.resultant(t["downhill_dir"]) if "downhill_dir" in t else float("nan")
     modal_share = float(t["fall_dir"].value_counts(normalize=True).iloc[0])
 
-    if (h > TALLEST_PLAUSIBLE_M).any():
-        warnings.append(f"{int((h > TALLEST_PLAUSIBLE_M).sum())} trees taller than {TALLEST_PLAUSIBLE_M:.0f} m "
-                        f"(tallest {h.max():.1f} m): almost surely DSM spikes or DTM holes, not real trees.")
-    if not TREES_PER_HA_RANGE[0] <= per_ha <= TREES_PER_HA_RANGE[1]:
-        warnings.append(f"{per_ha:.0f} trees per hectare is outside the sanity band {TREES_PER_HA_RANGE} (NEEDS SOURCE).")
-    if classes.max() / len(t) > ONE_CLASS_LIMIT:
-        warnings.append(f"{classes.idxmax()} class holds {100 * classes.max() / len(t):.0f}% of trees: classes barely separate trees.")
-    if modal_share > ONE_DIRECTION_LIMIT:
-        warnings.append(f"{100 * modal_share:.0f}% of trees get the same most likely fall direction "
-                        f"({t['fall_dir'].mode().iloc[0]:.0f} deg) while downhill directions vary (resultant {r_down:.2f}): "
-                        "on gentle ground the wind term decides the arrow.")
-    if r_fall > 0.9 and not (r_down > 0.8):
-        warnings.append(f"Fall directions nearly all point one way (resultant {r_fall:.2f}) although downhill directions "
-                        f"vary (resultant {r_down:.2f}): wind term probably dominates.")
+    warnings += faults.result_warnings(t, area_ha, quality["chm_below_minus_0.5m_frac"])
     if any(nan_counts.values()):
         warnings.append(f"Missing values: { {k: v for k, v in nan_counts.items() if v} }")
-    if quality["chm_below_minus_0.5m_frac"] > 0.01:
-        warnings.append(f"Ground model above the surface on {100 * quality['chm_below_minus_0.5m_frac']:.1f}% of cells.")
     peak = max(m for _, m in steps.values())
     if peak > MEMORY_LIMIT_GB:
         warnings.append(f"Peak memory {peak:.1f} GB is above the {MEMORY_LIMIT_GB:.0f} GB laptop limit: a bug to fix.")
@@ -211,8 +154,8 @@ def run_one(folder: Path, cell_size: float | None, write: bool = True) -> dict:
         "logs_found": int(len(raw["logs"])),
         "features": {k: int(v.sum()) for k, v in raw["masks"].items()},
         "dtm_quality": quality, "warnings": warnings,
-        "flags_used": {"one_direction_limit": ONE_DIRECTION_LIMIT, "tallest_plausible_m": TALLEST_PLAUSIBLE_M, "trees_per_ha_range": TREES_PER_HA_RANGE,
-                       "one_class_limit": ONE_CLASS_LIMIT},
+        "flags_used": {"one_direction_limit": faults.ONE_DIRECTION_LIMIT, "tallest_plausible_m": faults.TALLEST_PLAUSIBLE_M,
+                       "trees_per_ha_range": faults.TREES_PER_HA_RANGE, "one_class_limit": faults.ONE_CLASS_LIMIT},
     }
     if write:
         out_dir.mkdir(parents=True, exist_ok=True)

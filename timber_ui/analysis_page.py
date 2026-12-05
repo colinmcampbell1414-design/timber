@@ -23,7 +23,7 @@ from timber_ui.widgets import shape_editor, show_metrics, show_table, tree_card
 def layers_for(survey) -> app_base.Layers:
     """The survey's grids in the form every analysis uses, with the disk cache switched on."""
     return app_base.Layers(dtm=survey.dtm, dsm=survey.dsm, ortho=survey.ortho, flow_result=survey.flow,
-                           shapes=st.session_state.setdefault("shapes", {}), cache_dir=CACHE_DIR,
+                           pits=getattr(survey, "pits", None), shapes=st.session_state.setdefault("shapes", {}), cache_dir=CACHE_DIR,
                            cache_key=survey.key)
 
 

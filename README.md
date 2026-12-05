@@ -55,7 +55,7 @@ The sidebar has the page menu and the **survey** picker. Pages:
 | **Tree hazard** | The main tool: every tree's hazard score, likely fall direction, fall exposure, features at risk, downed logs, field check, **storm check** and **design criteria** |
 | **Slope stability** | Steep, wet, water-collecting ground that could slump (the mudslide score) |
 | **3D view** | The surface (or ground) model in 3D with the photo draped on it, around one tree or spot; tree tops colored by risk group and each tree's likely fall line |
-| **Ground check** | Is the ground model believable? Overview (hillshade, heights), Slope, Water flow (the old pages 1, 2 and 4) |
+| **Ground check** | Is the ground model believable? Overview (hillshade, heights), Slope, Water flow (the old pages 1, 2 and 4), DTM comparison, and **Errors**: spikes, holes, coverage gaps, file/setup problems and suspicious results, on a map, with trees near a fault flagged (*survey fault* column in the tree table). Nothing is changed or removed |
 | **Accuracy checker** | Ground model vs hand-measured check points: the best-case vertical error (the old page 3) |
 | **Survey comparison** | Accuracy check of one survey against another of the same forest (e.g. a close-to-ground DJI Avata 360 flight vs the high WebODM survey): sideways shift, ground model difference, trees found in both, height difference, risk-ranking agreement. Never changes a score |
 
@@ -504,6 +504,7 @@ app.py                sets up the pages (the page code is in timber_ui/)
 timber_ui/            the user interface
   home.py analysis_page.py ground.py accuracy_page.py   the pages
   view3d.py compare_page.py   the 3D view and survey comparison pages
+  errors_view.py      Ground check -> Errors
   survey_panel.py     sidebar survey picker + survey settings
   maps.py             interactive maps (Plotly) and full-detail PNG maps
   widgets.py          tables, summary cards, tree detail card, click-to-mark editor
@@ -514,6 +515,7 @@ terrain/              all the math (beginner-readable, with tests)
   storm.py            storm check: freeze, align, detect change, score the predictions
   fusion.py           another ground model (leaf-off survey, lidar): reproject, feet to m, align, compare
   compare.py          compare two surveys: shift, ground difference, tree matching, heights, risk agreement
+  faults.py           survey faults: spikes, holes, gaps, file checks, suspicious results (Errors view + audit)
   selfcheck.py        end-to-end run on a made-up forest
   validation.py       baselines, AUC, bootstrap, Fisher, logistic regression, design criteria
   io.py slope.py hydrology.py vegetation.py accuracy.py treefall.py

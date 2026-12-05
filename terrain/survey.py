@@ -22,7 +22,7 @@ from rasterio.transform import Affine
 
 from terrain import hydrology, io
 
-CACHE_VERSION = 1  # bump when the preparation steps change, so old saved copies are ignored
+CACHE_VERSION = 2  # 2: the pit-repair map is kept (Errors view). Bump when the preparation steps change, so old saved copies are ignored
 KEEP_CACHED = 8  # keep this many prepared surveys; the oldest ones are deleted
 
 
@@ -37,6 +37,7 @@ class Survey:
     flow: dict  # water flow results (see hydrology.analyze_flow)
     files: dict  # {"dtm": Path, "dsm": Path or None, "ortho": Path or None}
     repaired: float = 0.0  # share of the map changed by the pit repair (0-1)
+    pits: np.ndarray | None = None  # True where the pit repair changed the ground model (None = no repair)
     tilt: dict | None = None  # the tilt that was removed, if "remove best-fit tilt" was on
     from_cache: bool = False
     info: dict = field(default_factory=dict)
@@ -129,7 +130,7 @@ def _prepare_fresh(name, files, cell_size, pit_depth, detrend) -> Survey:
     """The slow way: read every file and work everything out."""
     native = io.load_raster(files["dtm"])
     dtm = io.resample(native, cell_size) if cell_size else native
-    repaired = 0.0
+    repaired, pit = 0.0, None
     if pit_depth is not None:
         dtm, pit = io.repair_pits(dtm, max_drop=pit_depth)
         valid = np.isfinite(dtm.data).sum()
@@ -147,7 +148,7 @@ def _prepare_fresh(name, files, cell_size, pit_depth, detrend) -> Survey:
     ortho = io.read_rgb_on_grid(files["ortho"], dtm) if files["ortho"] is not None else None
     flow = hydrology.analyze_flow(dtm.data, *dtm.pixel_size)
     native_cell = native.pixel_size[0]
-    return Survey(name=name, dtm=dtm, dsm=dsm, ortho=ortho, flow=flow, files=files, repaired=repaired, tilt=tilt,
+    return Survey(name=name, dtm=dtm, dsm=dsm, ortho=ortho, flow=flow, files=files, repaired=repaired, tilt=tilt, pits=pit,
                   info={"native_cell_m": native_cell, "native_shape": list(native.shape)})
 
 
@@ -166,6 +167,8 @@ def _save(path: Path, s: Survey):
         arrays["dsm"] = s.dsm.data
     if s.ortho is not None:
         arrays["ortho"] = s.ortho.astype("float32")
+    if s.pits is not None:
+        arrays["pits"] = s.pits.astype(bool)
     meta = {"transform": list(s.dtm.transform)[:6], "crs": s.dtm.crs.to_wkt() if s.dtm.crs else None,
             "repaired": s.repaired, "tilt": s.tilt, "info": s.info}
     tmp = path.with_suffix(".tmp.npz")
@@ -185,11 +188,12 @@ def _load(path: Path, name: str, files: dict) -> Survey:
         depth = z["flow_depth"].astype("float64")
         acc_area = z["flow_acc_area"].astype("float64")
         receiver = z["flow_receiver"].astype("int64")
+        pits = z["pits"] if "pits" in z else None
     px, py = dtm.pixel_size
     flow = {"z": dtm.data, "filled": dtm.data + depth, "depth": depth, "receiver": receiver,
             "acc_cells": acc_area / (px * py), "acc_area_m2": acc_area, "tilt": meta["tilt"]}
     return Survey(name=name, dtm=dtm, dsm=dsm, ortho=ortho, flow=flow, files=files, repaired=meta["repaired"],
-                  tilt=meta["tilt"], from_cache=True, info=meta["info"])
+                  tilt=meta["tilt"], pits=pits, from_cache=True, info=meta["info"])
 
 
 def _clean_cache(cache_dir: Path):

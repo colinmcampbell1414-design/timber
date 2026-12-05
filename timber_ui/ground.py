@@ -1,4 +1,4 @@
-"""Ground check: is the survey's ground model believable? Overview, slope and water flow."""
+"""Ground check: is the survey's ground model believable? Overview, slope, water flow, DTM comparison, errors."""
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,6 +14,7 @@ from timber_ui.paths import RESULTS_DIR, WORK_DIR
 from timber_ui.survey_panel import dtm_sources
 from timber_ui.maps import local_extent, new_map_axes, show_fig
 from timber_ui.accuracy_page import draw_background
+from timber_ui.errors_view import errors_tab
 
 COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"]
 
@@ -30,7 +31,8 @@ def ground_page(survey):
         st.info("Choose a survey in the sidebar first.")
         return
     # One view at a time (tabs would draw all three every time, which is slow on big maps).
-    views = {"Overview": overview_tab, "Slope": slope_tab, "Water flow": water_tab, "DTM comparison": dtm_tab}
+    views = {"Overview": overview_tab, "Slope": slope_tab, "Water flow": water_tab, "DTM comparison": dtm_tab,
+             "Errors": errors_tab}
     choice = st.segmented_control("View", list(views), default="Overview", key="ground_view",
                                   label_visibility="collapsed") or "Overview"
     views[choice](survey)

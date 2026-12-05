@@ -73,3 +73,21 @@ the top-20 list depended a lot on the weights I picked (only 54% stable), so tho
 - Fair sentence: "When I compared two drone surveys of the same forest, the ground models disagreed by about
   6 meters under the leaves and only 30% of the top-20 riskiest trees were the same, so a leaf-on survey alone isn't
   repeatable enough, which is why I'm adding leaf-off and close-to-ground flights."
+
+## 2026-12-05: New tool: Errors view (Ground check -> Errors) and "survey fault" flags on trees
+- What changed: terrain/faults.py finds spikes, "too tall" points, ground above the surface, repaired ground
+  pits, coverage gaps, file/setup problems and suspicious results. Trees within 1 m of a fault get a
+  "survey fault" note in the tree table and card. NO data or score is changed (flag only, Colin's choice).
+- Why: the Nov 29 survey had 351 m "trees"; faults must be visible before results are trusted.
+- Real numbers (starting values; cell size = app default per survey):
+  | survey (cell) | too tall (>50 m) | surface spikes | ground above surface | pits repaired |
+  |---|---|---|---|---|
+  | forest (25 cm) | 0 | 56 patches, 0.003% | 2.5% (up to 26 m) | 0.9% |
+  | forest-large Oct 20 (50 cm) | 0 | 238 patches, 0.02% | 0.75% (up to 63 m) | 1.4% |
+  | forest-large Nov 29 (50 cm) | **2.6%, up to 351 m** | **6317 patches, 1.4%** | 1.5% (up to 325 m) | 2.3% |
+  In forest, 95 of 1921 trees are near a fault.
+- Evidence: scripts run 2026-12-05 with faults.grid_faults (same function as the view); tests/test_faults.py.
+- Kept or reverted: kept (measuring tool).
+- Fair sentence: "My errors check shows the flight that lost its connection had about 6,000 spike patches and
+  351-meter 'trees', while the good October flight had none over 50 m, so I can tell a bad survey from a good one
+  before trusting it."

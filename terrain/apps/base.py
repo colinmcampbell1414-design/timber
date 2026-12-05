@@ -36,7 +36,7 @@ M_TO_FT = 3.28084
 M_TO_IN = 39.3701
 M2_TO_FT2 = 10.7639
 
-RESULT_CACHE_VERSION = 1  # bump when an analysis changes, so old saved results are ignored
+RESULT_CACHE_VERSION = 2  # 2: trees get a 'survey fault' note. Bump when an analysis changes, so old saved results are ignored
 KEEP_RESULTS = 12  # saved results kept per analysis; the oldest are deleted
 
 INPUT_NAMES = {"dtm": "DTM (terrain model)", "dsm": "DSM (surface model)", "ortho": "orthophoto"}
@@ -81,6 +81,7 @@ class Layers:
     ortho: np.ndarray | None = None
     shapes: dict = field(default_factory=dict)
     flow_result: dict | None = None  # can be passed in if already computed (saves time)
+    pits: np.ndarray | None = None  # where the survey's pit repair changed the ground model (for the fault checks)
     # Optional disk cache for slow results: a folder, plus a code identifying this
     # survey and its settings (see terrain/survey.py). Both None = don't remember.
     cache_dir: object = None

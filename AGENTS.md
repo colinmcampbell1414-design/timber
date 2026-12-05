@@ -139,6 +139,8 @@ terrain/
   hydrology.py         # fill depressions, flow direction, flow accumulation,
                        # ponding depth, topographic wetness index (TWI)
   accuracy.py          # check point comparison and statistics
+  faults.py            # survey faults (spikes, holes, gaps, file checks, suspicious results): Ground check -> Errors
+  compare.py           # compare two surveys of the same forest (Survey comparison page)
   vegetation.py        # VARI, ExG and color saturation from the orthophoto
   treefall.py          # tree fall hazard math (the trees app is only the wrapper)
   apps/                # Phase 5 applications, one module each (see below)

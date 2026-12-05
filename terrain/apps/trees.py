@@ -9,7 +9,7 @@ import pandas as pd
 from affine import Affine
 from scipy import ndimage
 
-from terrain import io, treefall, validation, vegetation
+from terrain import faults, io, treefall, validation, vegetation
 from terrain.apps.base import (LOW_MOD_HIGH, M_TO_FT, Overlay, Result, Section, ShapeSpec, distance_to_shapes,
                                outline_annotations, shape_labels, shape_list, shapes_mask)
 
@@ -287,6 +287,8 @@ def run(layers, p) -> Result:
     paths = res["masks"].get("trail", np.zeros(chm.shape, dtype=bool)) | res["masks"].get("road", np.zeros(chm.shape, dtype=bool))
     trees["trail_dist_m"], trees["trail_bearing_deg"] = validation.nearest_on_mask(trees["x"], trees["y"], paths,
                                                                                     layers.dtm.transform)
+    # Survey faults (spikes, holes, gaps) within 1 m of each tree top: its height and score are doubtful there.
+    trees["survey fault"] = faults.tree_flags(trees, faults.layer_faults(layers), cell)
     res["trees"] = trees
 
     trees["class_num"] = trees["class"].map({"low": 0, "moderate": 1, "high": 2})
@@ -327,6 +329,8 @@ def _tree_table(trees, feature_names):
         out[f"{name} factor"] = trees[f"f_{name}"]
     if "possibly stressed" in trees:
         out["possibly stressed"] = trees["possibly stressed"]
+    if "survey fault" in trees:
+        out["survey fault"] = trees["survey fault"]
     out["lean direction"] = [treefall.compass_word(d) for d in trees["lean_dir"]]
     out["x"], out["y"] = trees["x"], trees["y"]
     return out

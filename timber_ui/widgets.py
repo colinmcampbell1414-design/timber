@@ -70,6 +70,9 @@ def tree_card(row: pd.Series, crs=None):
     c3.metric("Likely fall direction", f"{row['likely fall direction']} ({row['fall direction (°)']:.0f}°)")
     c4.metric("Priority", f"{row['priority']:.0f}")
     st.markdown(f"**Why:** {row['reasons']}")
+    if str(row.get("survey fault", "") or ""):
+        st.warning(f"**Survey fault near this tree:** {row['survey fault']}. Its height and score may be wrong "
+                   "(see Ground check -> Errors).", icon="⚠️")
     reach = [c.replace("can reach ", "") for c in row.index if c.startswith("can reach ") and bool(row[c])]
     st.markdown(f"**Could reach:** {', '.join(reach) if reach else 'no detected features'} · "
                 f"**could hit** {int(row['trees it could hit'])} other trees")

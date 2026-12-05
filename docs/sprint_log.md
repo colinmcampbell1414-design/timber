@@ -243,3 +243,12 @@ Sanity flags (warnings, data not changed):
   differences) and the Tree hazard starting values for BOTH surveys (fair comparison).
 - First real run forest-large vs forest logged in docs/accuracy_log.md. Audit: 155 tests pass; only A5 fails
   (the known Nov 29 survey, accepted 2026-12-01).
+
+## 2026-12-05: Errors view (Ground check -> Errors)
+- Colin's answers: check all four groups (spikes/holes, coverage, files/setup, results); show and FLAG only
+  (no data or score changes); put it inside Ground check, no saved report.
+- terrain/faults.py (new) holds the checks; scripts/run_real_data.py now imports its limits, dtm_quality and
+  result_warnings (moved, not copied). Survey keeps the pit-repair map (CACHE_VERSION 2: every survey is
+  prepared again once); trees get "survey fault" (RESULT_CACHE_VERSION 2).
+- D7.1: spike = surface minus a grey opening (narrower than 0.75 m) > 10 m: a real treetop is wider than that,
+  a bad photo match is not. 1 s on forest-large at 25 cm. Limits are "chosen" (NEEDS SOURCE where marked).

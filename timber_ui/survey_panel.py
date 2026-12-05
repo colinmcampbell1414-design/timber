@@ -180,7 +180,7 @@ def load_fused(version: str, path: str, mtime: float, units: str, label: str, _s
     # Where the other model has no data, this survey's own ground is kept.
     dtm = io.Raster(data=np.where(np.isfinite(aligned), aligned, s.dtm.data), transform=s.dtm.transform, crs=s.dtm.crs)
     flow = hydrology.analyze_flow(dtm.data, *dtm.pixel_size)
-    return dataclasses.replace(s, dtm=dtm, flow=flow, info={**s.info, "dtm_source": label, "dtm_report": report})
+    return dataclasses.replace(s, dtm=dtm, flow=flow, pits=None, info={**s.info, "dtm_source": label, "dtm_report": report})
 
 
 def flight_notes(folder):
