@@ -40,6 +40,34 @@ def run_analysis(app_name: str, survey_key: str, run_key: str, _app, _layers, _p
     return result, time.time() - start
 
 
+def starting_params(app, survey) -> dict:
+    """The app's settings at their starting values (what the page shows before anything is changed)."""
+    from terrain.selfcheck import DefaultWidgets  # stands in for the sliders and returns each one's default
+
+    if len(inspect.signature(app.params).parameters) > 1:
+        left, bottom, right, top = survey.dtm.bounds
+        return app.params(DefaultWidgets(), {"width_m": max(right - left, top - bottom),
+                                             "season": survey_mod.read_info(survey.folder)["season"]})
+    return app.params(DefaultWidgets())
+
+
+def latest_or_starting_result(app, survey, run_if_missing: bool = True):
+    """The last result the analysis page made for this survey, or (if there is none) a run with
+    the starting values. Used by the 3D view and the survey comparison. None if not run yet
+    and run_if_missing is False."""
+    slug = app.__name__.split(".")[-1]
+    saved = st.session_state.get("latest_results", {}).get(slug)
+    if saved and saved[0] == survey.key:
+        return saved[1]
+    if not run_if_missing:
+        return None
+    layers = layers_for(survey)
+    p = starting_params(app, survey)
+    run_key = hashlib.md5(repr((app.__name__, sorted(p.items(), key=str),
+                                sorted(layers.shapes.items(), key=str))).encode()).hexdigest()
+    return run_analysis(app.__name__, survey.key, run_key, _app=app, _layers=layers, _p=p)[0]
+
+
 def analysis_page(app, survey, title, subtitle, extra_parts=None, part_extras=None, banner=DISCLAIMER):
     """extra_parts: {"title": function(survey, layers, settings, result)} adds more parts
     after the app's own ones, or replaces one with the same title (the blind field
@@ -86,6 +114,8 @@ def analysis_page(app, survey, title, subtitle, extra_parts=None, part_extras=No
             st.error(f"Something went wrong running '{app.NAME}': {err}")
             return
     st.caption(f"Analysis ready in {seconds:.1f} s.")
+    # Remember it for the 3D view and the survey comparison (they use the settings chosen here).
+    st.session_state.setdefault("latest_results", {})[slug] = (survey.key, result)
     st.session_state[f"{slug}_seconds"] = seconds if slug != "trees" else st.session_state.setdefault("tree_seconds", seconds)
     if slug == "trees" and seconds > st.session_state["tree_seconds"]:
         st.session_state["tree_seconds"] = seconds  # the full run, not a re-read of a saved result

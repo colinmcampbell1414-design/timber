@@ -1,6 +1,8 @@
 # Plan: close-to-ground survey (DJI Avata 360) in TIMBER
 
-Status: PLAN ONLY, nothing built yet (2026-12-04). No close-to-ground data exists in data/ yet.
+Status (2026-12-04): 3D view (timber_ui/view3d.py) and survey comparison (terrain/compare.py,
+timber_ui/compare_page.py, tests/test_compare.py) BUILT. Not yet: platform/made_with fields, coverage outline.
+No close-to-ground data exists in data/ yet.
 
 The export format agreed with the drone-processing app (SPEC v1, check_export.py) and all coordination with it
 live in the private repo https://github.com/colinmcampbell1414-design/timber-avata-bridge (start at issue 1).

@@ -54,8 +54,10 @@ The sidebar has the page menu and the **survey** picker. Pages:
 | **Home** | What TIMBER does, the current survey at a glance (area, cell size, DSM/photo, pit repair), how to add surveys |
 | **Tree hazard** | The main tool: every tree's hazard score, likely fall direction, fall exposure, features at risk, downed logs, field check, **storm check** and **design criteria** |
 | **Slope stability** | Steep, wet, water-collecting ground that could slump (the mudslide score) |
+| **3D view** | The surface (or ground) model in 3D with the photo draped on it, around one tree or spot; tree tops colored by risk group and each tree's likely fall line |
 | **Ground check** | Is the ground model believable? Overview (hillshade, heights), Slope, Water flow (the old pages 1, 2 and 4) |
 | **Accuracy checker** | Ground model vs hand-measured check points: the best-case vertical error (the old page 3) |
+| **Survey comparison** | Accuracy check of one survey against another of the same forest (e.g. a close-to-ground DJI Avata 360 flight vs the high WebODM survey): sideways shift, ground model difference, trees found in both, height difference, risk-ranking agreement. Never changes a score |
 
 On **Tree hazard** and **Slope stability**:
 - **Settings** are in one box with tabs. *Basic* holds the few settings most
@@ -444,6 +446,24 @@ file is detected; damaged = top-scoring trees gives AUC 1.0 and random damage
 about 0.5; perfect directions give error 0 and beat the uniform likelihood;
 350° and 10° average to 0°; and with no storms every criterion says "no data yet".
 
+## Survey comparison and 3D view (close-to-ground surveys)
+
+A second survey of the same forest, such as a close-to-ground **DJI Avata 360** flight processed into a DSM,
+DTM and orthophoto, goes in its own folder in `data/` like any other survey. Then:
+
+- **Its own risk score:** pick it in the sidebar; **Tree hazard** scores it with the same method.
+- **3D view:** the surface model in 3D with the photo on it, around a chosen tree or spot.
+- **Survey comparison** (Data quality): the sidebar survey is the reference (A), the one picked on the page is
+  checked (B). Both are prepared at A's cell size and their trees are found with the starting values.
+  B is lined up with A (sideways shift, then height offset and tilt on stable open ground), then the page
+  reports the ground model difference (open ground and under canopy), trees found in both / only one, the
+  height difference of matched trees, and how well the risk rankings agree (Spearman, top-N overlap, same
+  group). **Save this comparison** writes `results/survey_comparison.json`; log the numbers in
+  `docs/accuracy_log.md`.
+
+The file format agreed with the app that makes the Avata 360 models, and all coordination with it, live in the
+private repo `timber-avata-bridge` (SPEC.md). The plan is `docs/ground360_plan.md`.
+
 ## Input data
 
 From WebODM, use **Download Assets** and put each survey's GeoTIFFs in its own
@@ -483,6 +503,7 @@ timber.py             desktop launcher: own window, picks the data/cache/log fol
 app.py                sets up the pages (the page code is in timber_ui/)
 timber_ui/            the user interface
   home.py analysis_page.py ground.py accuracy_page.py   the pages
+  view3d.py compare_page.py   the 3D view and survey comparison pages
   survey_panel.py     sidebar survey picker + survey settings
   maps.py             interactive maps (Plotly) and full-detail PNG maps
   widgets.py          tables, summary cards, tree detail card, click-to-mark editor
@@ -492,6 +513,7 @@ terrain/              all the math (beginner-readable, with tests)
   survey.py           prepare a survey and save/reuse it on disk; flight notes (survey.json)
   storm.py            storm check: freeze, align, detect change, score the predictions
   fusion.py           another ground model (leaf-off survey, lidar): reproject, feet to m, align, compare
+  compare.py          compare two surveys: shift, ground difference, tree matching, heights, risk agreement
   selfcheck.py        end-to-end run on a made-up forest
   validation.py       baselines, AUC, bootstrap, Fisher, logistic regression, design criteria
   io.py slope.py hydrology.py vegetation.py accuracy.py treefall.py

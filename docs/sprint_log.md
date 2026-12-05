@@ -234,3 +234,12 @@ Sanity flags (warnings, data not changed):
   data/; that failure is known and accepted. Until it is re-flown or re-processed, do not use this survey for the
   storm check or as a ground model. TIMBER.exe rebuilt 2026-12-01 with the save-button fix; dist data/config/results
   kept, results/sensitivity.json unchanged after opening it.
+
+## 2026-12-04: 3D view and survey comparison (close-to-ground plan, step 1)
+- New: terrain/compare.py (shift, ground difference, one-to-one tree matching with shift refinement, heights,
+  Spearman / top-N / same group), timber_ui/compare_page.py ("Survey comparison", Data quality), timber_ui/view3d.py
+  ("3D view"), analysis_page.starting_params / latest_or_starting_result, tests/test_compare.py (8 tests).
+- D6.1: comparison uses only offset + tilt for heights (no local warping, which would hide real height
+  differences) and the Tree hazard starting values for BOTH surveys (fair comparison).
+- First real run forest-large vs forest logged in docs/accuracy_log.md. Audit: 155 tests pass; only A5 fails
+  (the known Nov 29 survey, accepted 2026-12-01).

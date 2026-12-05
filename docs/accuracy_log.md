@@ -50,3 +50,26 @@ the top-20 list depended a lot on the weights I picked (only 54% stable), so tho
 - Kept or reverted: ...
 - Fair sentence: "..."
 -->
+
+## 2026-12-04: New tool: survey comparison (first real check, forest vs forest-large)
+- What changed: new **Survey comparison** page (terrain/compare.py) to check one survey against another of the
+  same forest, built for the close-to-ground DJI Avata 360 surveys. Also a **3D view**. No score changed.
+- Why: to measure how much the results depend on WHICH flight was used (repeatability), and later to check the
+  high drone survey against close-to-ground data.
+- First real numbers (25 cm cells, starting values, forest-large = reference A, forest = B; the forest survey's
+  date is not recorded, so whether it is a separate flight is UNKNOWN; its 2.8 m shift says it was at least
+  processed separately):
+  - shared area 20.3 ha; sideways shift 2.77 m (no ground control points)
+  - ground models after removing offset and tilt: **6.1 m RMS** (90% of cells within 10.4 m); still 5.4 m RMS
+    after also removing slow bending in 40 m windows, so it is mostly real disagreement under canopy, not bending.
+    Only 1.1% of the area is stable open ground to line them up on (leftover noise there 2.3-3.4 m).
+  - trees: 357 found in both of 1964 / 1738 in the shared area (**18%** found again with a 2 m match radius;
+    30% at 3 m, 40% at 4 m)
+  - matched tree heights: B - A = +0.56 m on average, **6.3 m RMS**
+  - risk: Spearman 0.49 between the two surveys' hazard scores; 30% of the top 20 shared; 83% same risk group
+- Evidence: Survey comparison page and a script run on 2026-12-04 (same function, compare.compare_surveys);
+  not saved to results/ (saving is a button click). Tests: tests/test_compare.py (synthetic known answers).
+- Kept or reverted: kept (it is a measuring tool).
+- Fair sentence: "When I compared two drone surveys of the same forest, the ground models disagreed by about
+  6 meters under the leaves and only 30% of the top-20 riskiest trees were the same, so a leaf-on survey alone isn't
+  repeatable enough, which is why I'm adding leaf-off and close-to-ground flights."
